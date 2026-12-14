@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    angular.module('ariaNg').run(['$window', '$rootScope', '$location', '$document', '$timeout', 'ariaNgCommonService', 'ariaNgKeyboardService', 'ariaNgNotificationService', 'ariaNgLogService', 'ariaNgSettingService', 'aria2TaskService', function ($window, $rootScope, $location, $document, $timeout, ariaNgCommonService, ariaNgKeyboardService, ariaNgNotificationService, ariaNgLogService, ariaNgSettingService, aria2TaskService) {
+    angular.module('ariaNg').run(['$window', '$rootScope', '$location', '$document', '$timeout', 'ariaNgConstants', 'ariaNgCommonService', 'ariaNgKeyboardService', 'ariaNgNotificationService', 'ariaNgLogService', 'ariaNgSettingService', 'aria2TaskService', function ($window, $rootScope, $location, $document, $timeout, ariaNgConstants, ariaNgCommonService, ariaNgKeyboardService, ariaNgNotificationService, ariaNgLogService, ariaNgSettingService, aria2TaskService) {
         var autoRefreshAfterPageLoad = false;
 
         var isAnyTextboxOrTextareaFocus = function () {
@@ -537,6 +537,38 @@
 
         $rootScope.$on('$locationChangeSuccess', function (event, newUrl) {
             if (autoRefreshAfterPageLoad) {
+                $window.location.reload();
+            }
+        });
+
+        var rpcConnectionKeys = ['rpcAlias', 'protocol', 'rpcHost', 'rpcPort', 'rpcInterface', 'httpMethod', 'secret'];
+
+        var getRpcConnectionsSignature = function (serializedOptions) {
+            var options;
+
+            try {
+                options = angular.fromJson(serializedOptions) || {};
+            } catch (e) {
+                return null;
+            }
+
+            var servers = [options].concat(options.extendRpcServers || []);
+
+            return angular.toJson(servers.map(function (server) {
+                return rpcConnectionKeys.map(function (key) {
+                    return server[key];
+                });
+            }));
+        };
+
+        // The extension's options page rewrites these settings, but RPC connections are only built at startup.
+        $window.addEventListener('storage', function (event) {
+            if (event.key !== ariaNgConstants.appPrefix + '.' + ariaNgConstants.optionStorageKey) {
+                return;
+            }
+
+            if (getRpcConnectionsSignature(event.oldValue) !== getRpcConnectionsSignature(event.newValue)) {
+                ariaNgLogService.info('[root] rpc settings were changed by another page, reloading');
                 $window.location.reload();
             }
         });
