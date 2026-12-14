@@ -1,0 +1,169 @@
+import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const EXTENSION_DIR = path.join(ROOT, 'build/firefox');
+const ARTIFACTS_DIR = path.join(ROOT, 'tests/e2e/artifacts');
+const FIREFOX = process.env.FIREFOX_BIN
+    ?? '/Applications/Firefox Developer Edition.app/Contents/MacOS/firefox';
+const EXTENSION_UUID = '0d7b0a6e-6f1c-4a55-9d9e-2a7e0e2e2e01';
+const BASE_URL = `moz-extension://${EXTENSION_UUID}`;
+const STEP_TIMEOUT_MS = 15_000;
+
+const geckoId = JSON.parse(readFileSync(path.join(EXTENSION_DIR, 'manifest.json'), 'utf8'))
+    .browser_specific_settings.gecko.id;
+
+function freePort() {
+    return new Promise((resolve, reject) => {
+        const server = createServer();
+        server.listen(0, '127.0.0.1', () => {
+            const { port } = server.address();
+            server.close(() => resolve(port));
+        });
+        server.on('error', reject);
+    });
+}
+
+async function startAria2(secret) {
+    const port = await freePort();
+    const dir = mkdtempSync(path.join(tmpdir(), 'a2e-e2e-'));
+    const child = spawn('aria2c', [
+        '--enable-rpc', `--rpc-listen-port=${port}`, `--rpc-secret=${secret}`,
+        `--dir=${dir}`, '--no-conf', '--quiet',
+    ], { stdio: 'ignore' });
+    const call = async (method, params = []) => {
+        const response = await fetch(`http://127.0.0.1:${port}/jsonrpc`, {
+            method: 'POST',
+            body: JSON.stringify({ jsonrpc: '2.0', id: method, method, params: [`token:${secret}`, ...params] }),
+        });
+        const body = await response.json();
+        if (body.error) throw new Error(`${method}: ${body.error.message}`);
+        return body.result;
+    };
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await call('aria2.getVersion');
+            break;
+        } catch (error) {
+            if (attempt > 50) throw error;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+    }
+    const stop = () => {
+        child.kill();
+        rmSync(dir, { recursive: true, force: true });
+    };
+    return { port, secret, call, stop };
+}
+
+async function addPausedTask(aria2, fileName) {
+    return aria2.call('aria2.addUri', [[`http://127.0.0.1:9/${fileName}`], { out: fileName, pause: 'true' }]);
+}
+
+async function poll(page, description, predicate, arg) {
+    const deadline = Date.now() + STEP_TIMEOUT_MS;
+    let lastError;
+    while (Date.now() < deadline) {
+        try {
+            const value = await page.evaluate(predicate, arg);
+            if (value) return value;
+        } catch (error) {
+            // The extension page swaps realms while loading; evaluating then fails transiently.
+            lastError = error;
+        }
+        await new Promise(resolve => setTimeout(resolve, 200));
+    }
+    throw new Error(`timed out waiting for ${description}${lastError ? ` (last error: ${lastError.message})` : ''}`);
+}
+
+async function openExtensionPage(page, pagePath) {
+    const url = `${BASE_URL}/${pagePath}`;
+    // Entering the extension process detaches the frame Puppeteer tracks, so goto never settles.
+    page.goto(url).catch(() => {});
+    await poll(page, `${pagePath} to load`,
+        expected => location.href === expected && document.readyState === 'complete', url);
+}
+
+async function saveRpcInOptions(page, aria2, name) {
+    await poll(page, 'the RPC form', () => !!document.querySelector('#rpcUrl-0'));
+    await page.evaluate(({ name, url, secret }) => {
+        document.querySelector('#name-0').value = name;
+        document.querySelector('#rpcUrl-0').value = url;
+        document.querySelector('#secretKey-0').value = secret;
+    }, { name, url: `http://localhost:${aria2.port}/jsonrpc`, secret: aria2.secret });
+    await page.click('#save');
+    await poll(page, `options to export RPC port ${aria2.port} to AriaNg`,
+        port => JSON.parse(localStorage.getItem('AriaNg.Options') || '{}').rpcPort === String(port), aria2.port);
+}
+
+async function waitForTask(page, fileName) {
+    await poll(page, `AriaNg to list ${fileName}`,
+        name => [...document.querySelectorAll('.task-table .task-name, .task-table a')]
+            .some(element => element.textContent.includes(name)), fileName);
+}
+
+async function main() {
+    mkdirSync(ARTIFACTS_DIR, { recursive: true });
+    const alpha = await startAria2('alpha-secret');
+    const bravo = await startAria2('bravo-secret');
+    const browser = await puppeteer.launch({
+        browser: 'firefox',
+        executablePath: FIREFOX,
+        headless: process.env.HEADFUL ? false : true,
+        // WebDriver BiDi refuses navigation to moz-extension:// pages without it.
+        env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
+        extraPrefsFirefox: {
+            'extensions.webextensions.uuids': JSON.stringify({ [geckoId]: EXTENSION_UUID }),
+        },
+    });
+    let ariaNg;
+    try {
+        await addPausedTask(alpha, 'alpha-only.bin');
+        const bravoGid = await addPausedTask(bravo, 'bravo-only.bin');
+
+        await browser.installExtension(EXTENSION_DIR);
+        const options = await browser.newPage();
+        await openExtensionPage(options, 'options.html');
+        await saveRpcInOptions(options, alpha, 'Alpha');
+
+        ariaNg = await browser.newPage();
+        await openExtensionPage(ariaNg, 'ui/ariang/index.html#!/waiting');
+        await waitForTask(ariaNg, 'alpha-only.bin');
+        console.log('ok   AriaNg shows the task of the RPC server saved in options (alpha)');
+
+        await saveRpcInOptions(options, bravo, 'Bravo');
+        await waitForTask(ariaNg, 'bravo-only.bin');
+        console.log('ok   an already open AriaNg follows the RPC server re-saved in options (bravo)');
+
+        const linkSelector = 'a[data-e2e-detail-link]';
+        const href = await poll(ariaNg, 'a clickable task detail link', gid => {
+            const link = [...document.querySelectorAll(`a[href*="task/detail/${gid}"]`)].find(anchor => {
+                const rect = anchor.getBoundingClientRect();
+                return anchor.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+            });
+            link?.setAttribute('data-e2e-detail-link', '');
+            return link?.getAttribute('href');
+        }, bravoGid);
+        if (!href.startsWith('#!/task/detail/')) throw new Error(`detail link was rewritten to ${href}`);
+        await ariaNg.click(linkSelector);
+        await poll(ariaNg, 'the task detail page',
+            gid => location.hash === `#!/task/detail/${gid}`
+                && document.body.innerText.includes('http://127.0.0.1:9/bravo-only.bin'), bravoGid);
+        await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'task-detail.png') });
+        console.log(`ok   task detail opens at ${await ariaNg.evaluate(() => location.href)}`);
+    } catch (error) {
+        if (ariaNg) await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'failure.png') }).catch(() => {});
+        throw error;
+    } finally {
+        await browser.close();
+        alpha.stop();
+        bravo.stop();
+    }
+}
+
+await main();

@@ -8,6 +8,19 @@ node --test tests/*.test.mjs
 python3 tools/build.py
 ```
 
+An end-to-end check drives the Firefox package in a real browser. It needs `aria2c` on
+`PATH` and Firefox Developer Edition (or set `FIREFOX_BIN`):
+
+```sh
+npm install
+npm run e2e:firefox
+```
+
+It starts two aria2 servers, saves one and then the other in the options page while
+AriaNg stays open, checks that the open AriaNg follows the change, and opens a task
+detail page. `HEADFUL=1` shows the browser; the screenshot is written to
+`tests/e2e/artifacts/task-detail.png`.
+
 The build produces unpacked extensions in `build/chromium/` and `build/firefox/`,
 and unsigned ZIP packages in `build/`. Only extension runtime files and license
 notices are included. Repeated builds with the same inputs produce identical ZIPs.

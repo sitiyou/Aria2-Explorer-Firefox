@@ -5,3 +5,5 @@ __pycache__/
 /vendor/ariang/node_modules/
 /vendor/ariang/.tmp/
 /vendor/ariang/dist/
+/node_modules/
+/tests/e2e/artifacts/
