@@ -3,7 +3,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / 'build' / 'aria2e-source.zip'
-EXCLUDED_PARTS = {'.git', '__pycache__', 'node_modules', '.tmp', 'dist', 'build', 'web-ext-artifacts'}
+EXCLUDED_PARTS = {'.git', '__pycache__', 'node_modules', '.tmp', 'dist', 'build', 'web-ext-artifacts', 'artifacts'}
 
 
 def main():

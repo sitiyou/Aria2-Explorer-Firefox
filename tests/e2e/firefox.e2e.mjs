@@ -107,6 +107,43 @@ async function waitForTask(page, fileName) {
             .some(element => element.textContent.includes(name)), fileName);
 }
 
+const ARIANG_PAGES = [
+    { hash: '#!/new', ready: () => location.hash === '#!/new' && !!document.querySelector('#optionFilterGlobal') },
+    { hash: '#!/settings/ariang', ready: () => location.hash === '#!/settings/ariang'
+        && document.querySelectorAll('.settings-table .row').length > 10 },
+    { hash: '#!/settings/aria2/basic', ready: () => location.hash === '#!/settings/aria2/basic'
+        && document.querySelectorAll('.settings-table .row').length > 3 },
+    { hash: '#!/status', ready: version => location.hash === '#!/status' && document.body.innerText.includes(version) },
+];
+
+// Puppeteer's console and pageerror events do not fire for moz-extension pages, and AngularJS
+// captured console.error at startup, so both are wrapped in the page.
+async function recordPageErrors(page) {
+    await page.evaluate(() => {
+        window.e2ePageErrors = [];
+        const consoleError = console.error.bind(console);
+        console.error = (...args) => {
+            window.e2ePageErrors.push(args.map(String).join(' '));
+            consoleError(...args);
+        };
+        window.addEventListener('error', event => window.e2ePageErrors.push(event.message));
+        const log = angular.element(document.body).injector().get('$log');
+        const logError = log.error;
+        log.error = (...args) => {
+            window.e2ePageErrors.push(args.map(String).join(' '));
+            logError.apply(log, args);
+        };
+    });
+}
+
+async function visitAriaNgPages(page, aria2Version) {
+    for (const { hash, ready } of ARIANG_PAGES) {
+        await page.evaluate(target => { location.hash = target; }, hash);
+        await poll(page, `AriaNg page ${hash} to render`, ready, aria2Version);
+        await page.screenshot({ path: path.join(ARTIFACTS_DIR, `ariang${hash.slice(2).replaceAll('/', '-')}.png`) });
+    }
+}
+
 async function main() {
     mkdirSync(ARTIFACTS_DIR, { recursive: true });
     const alpha = await startAria2('alpha-secret');
@@ -156,6 +193,13 @@ async function main() {
                 && document.body.innerText.includes('http://127.0.0.1:9/bravo-only.bin'), bravoGid);
         await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'task-detail.png') });
         console.log(`ok   task detail opens at ${await ariaNg.evaluate(() => location.href)}`);
+
+        const { version: aria2Version } = await bravo.call('aria2.getVersion');
+        await recordPageErrors(ariaNg);
+        await visitAriaNgPages(ariaNg, aria2Version);
+        const pageErrors = await ariaNg.evaluate(() => window.e2ePageErrors);
+        if (pageErrors.length) throw new Error(`AriaNg reported errors:\n${pageErrors.join('\n')}`);
+        console.log('ok   AriaNg pages render without script errors');
     } catch (error) {
         if (ariaNg) await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'failure.png') }).catch(() => {});
         throw error;
