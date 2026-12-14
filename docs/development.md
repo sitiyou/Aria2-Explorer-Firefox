@@ -18,8 +18,9 @@ npm run e2e:firefox
 
 It starts two aria2 servers, saves one and then the other in the options page while
 AriaNg stays open, checks that the open AriaNg follows the change, and opens a task
-detail page. `HEADFUL=1` shows the browser; the screenshot is written to
-`tests/e2e/artifacts/task-detail.png`.
+detail page. It checks the new task, settings and status pages for script errors,
+then opens the popup page at the selected task. Set `HEADFUL=1` to show the
+browser. Screenshots are written to `tests/e2e/artifacts/`.
 
 The build produces unpacked extensions in `build/chromium/` and `build/firefox/`,
 and unsigned ZIP packages in `build/`. Only extension runtime files and license

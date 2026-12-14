@@ -200,6 +200,21 @@ async function main() {
         const pageErrors = await ariaNg.evaluate(() => window.e2ePageErrors);
         if (pageErrors.length) throw new Error(`AriaNg reported errors:\n${pageErrors.join('\n')}`);
         console.log('ok   AriaNg pages render without script errors');
+
+        await options.evaluate(() => chrome.storage.local.set({ webUIOpenStyle: 'popup' }));
+        const popupUrl = await poll(options, 'the toolbar popup to point at the popup page',
+            expected => chrome.action.getPopup({}).then(url => url === expected && url), `${BASE_URL}/ui/popup.html`);
+        await openExtensionPage(ariaNg, `${popupUrl.slice(BASE_URL.length + 1)}#!/task/detail/${bravoGid}`);
+        const frameSize = await poll(ariaNg, 'the popup to show the task detail', gid => {
+            const frame = document.getElementById('ariang');
+            const view = frame?.contentWindow;
+            return view?.location.hash === `#!/task/detail/${gid}`
+                && view.document.body.innerText.includes('http://127.0.0.1:9/bravo-only.bin')
+                && `${frame.offsetWidth}x${frame.offsetHeight}`;
+        }, bravoGid);
+        if (frameSize !== '790x580') throw new Error(`popup frame is ${frameSize}`);
+        await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'popup-task-detail.png') });
+        console.log('ok   the toolbar popup opens AriaNg at the requested task');
     } catch (error) {
         if (ariaNg) await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'failure.png') }).catch(() => {});
         throw error;

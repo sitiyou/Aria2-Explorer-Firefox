@@ -1,0 +1,13 @@
+html,
+body {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+#ariang {
+    display: block;
+    width: 790px;
+    height: 580px;
+    border: 0;
+}

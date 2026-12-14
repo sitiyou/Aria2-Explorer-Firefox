@@ -11,6 +11,7 @@ const NID_DEFAULT = "NID_DEFAULT";
 const NID_TASK_NEW = "NID_TASK_NEW";
 const NID_TASK_STOPPED = "NID_TASK_STOPPED";
 const NID_CAPTURED_OTHERS = "NID_CAPTURED_OTHERS";
+const POPUP_UI_PAGE = "ui/popup.html";
 
 const INTERVAL_SHORT = 1000;
 const INTERVAL_LONG = 3000;
@@ -408,8 +409,8 @@ async function launchUI(info) {
             await chrome.sidePanel.setOptions({ path: webUiUrl });
         }
     } else if (Configs.webUIOpenStyle === "popup") {
-        const popupUrl = chrome.runtime.getURL('ui/ariang/popup.html');
-        await chrome.action.setPopup({ popup: webUiUrl.replace('index', 'popup') });
+        const popupUrl = chrome.runtime.getURL(POPUP_UI_PAGE);
+        await chrome.action.setPopup({ popup: popupUrl + webUiUrl.slice(index.length) });
         try {
             await chrome.action.openPopup();
         } catch {
@@ -1013,7 +1014,7 @@ function registerAllListeners() {
 function init() {
     chrome.storage.local.get().then((configs) => {
         Object.assign(Configs, configs);
-        let url = Configs.webUIOpenStyle == "popup" ? chrome.runtime.getURL('ui/ariang/popup.html') : '';
+        let url = Configs.webUIOpenStyle == "popup" ? chrome.runtime.getURL(POPUP_UI_PAGE) : '';
         chrome.action.setPopup({
             popup: url
         });
