@@ -23,9 +23,9 @@ test('vendored AriaNg release is pinned and uses the extension storage format', 
 test('bundled AriaNg contains no remote announcement or recommendation content', async () => {
     const manifest = JSON.parse(await read('manifest.json'));
     const index = await read('ui/ariang/index.html');
-    const scripts = await readdir(new URL('ui/ariang/js/', root));
+    const scripts = await readdir(new URL('ui/ariang/', root), { recursive: true });
     const javascript = (await Promise.all(scripts.filter(file => file.endsWith('.js'))
-        .map(file => read(`ui/ariang/js/${file}`)))).join('\n');
+        .map(file => read(`ui/ariang/${file}`)))).join('\n');
 
     assert.doesNotMatch(manifest.content_security_policy.extension_pages, /aria2e\.com/);
     assert.doesNotMatch(index, /rec\.aria2e\.com|recommend\.html|<iframe/i);
@@ -37,7 +37,7 @@ test('AriaNg trusts extension task links without trusting executable URLs', asyn
     let whitelist;
     const module = { config(providers) {
         if (providers[0] === '$compileProvider') {
-            providers.at(-1)({ aHrefSanitizationWhitelist(value) { whitelist = value; } });
+            providers.at(-1)({ aHrefSanitizationTrustedUrlList(value) { whitelist = value; } });
         }
         return module;
     } };

@@ -3,7 +3,7 @@
 The Firefox package embeds AriaNg 1.3.15 from the upstream source release at
 https://github.com/mayswind/AriaNg/tree/1.3.15. Its source, MIT license,
 `package.json`, and lockfile are included in `vendor/ariang/`. The source
-changes add AngularJS's `ng-csp` directive and use a fixed build identifier so
+changes upgrade AngularJS and its core modules to 1.8.3, add AngularJS's `ng-csp` directive, and use a fixed build identifier so
 the output is reproducible without Git metadata. The AngularJS link whitelist
 also permits Firefox and Chromium extension URLs for task navigation. The Firefox extension settings
 integration uses AriaNg's existing `AriaNg.Options` local-storage key and
@@ -55,7 +55,7 @@ versions. The upstream AriaNg source repository contains the original build
 manifest and source inputs. Important direct dependency source links include:
 
 - AriaNg 1.3.15: https://github.com/mayswind/AriaNg/tree/1.3.15
-- AngularJS: https://github.com/angular/angular.js/tree/v1.6.10
+- AngularJS: https://github.com/angular/angular.js/tree/v1.8.3
 - Bootstrap: https://github.com/twbs/bootstrap/tree/v3.4.1
 - jQuery: https://github.com/jquery/jquery/tree/3.4.1
 - ECharts: https://github.com/apache/echarts/tree/3.8.5
