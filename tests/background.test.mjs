@@ -100,6 +100,75 @@ test('Firefox cookies use the originating container and a scoped partition', asy
     assert.equal('firstPartyDomain' in calls[0][1], false);
 });
 
+test('RPC and AriaNg honor an omitted or trimmed Referer without changing the cookie partition', async () => {
+    for (const requestReferrer of ['', 'https://example.com/', undefined]) {
+        const { context, calls, Configs } = background();
+        Configs.webUIOpenStyle = 'tab';
+        context.Utils.parseUrl = () => ({});
+        context.Utils.formatFilepath = () => '';
+        context.notifyTaskStatus = () => {};
+        context.Aria2Options = { getUriTaskOptions: async () => ({}), getGlobalOptions: async () => ({}) };
+        context.Aria2 = class {
+            async addUri(url, options) {
+                calls.push(['rpc', options]);
+                return { result: 'gid' };
+            }
+        };
+        const item = { url: 'https://cdn.example.net/file.zip', referrer: 'https://example.com/private?id=1',
+            filename: 'file.zip', cookieStoreId: 'firefox-container-2', requestReferrer };
+        const expected = requestReferrer ?? item.referrer;
+        await context.send2Aria(item, Configs.rpcList[0]);
+        await context.launchUI(item);
+        const options = calls.find(([name]) => name === 'rpc')[1];
+        assert.equal(options.referer, expected || undefined);
+        const ui = calls.find(([name]) => name === 'tab')[1].url;
+        assert.equal(new URLSearchParams(ui.split('?')[1]).get('referer'), expected || null);
+        const queries = calls.filter(([name, query]) => name === 'cookies' && query.partitionKey);
+        assert.equal(queries.length, 2);
+        for (const [, query] of queries) assert.equal(query.partitionKey.topLevelSite, 'https://example.com');
+    }
+});
+
+test('observed headers retain the browser request without adding cookies from storage', async () => {
+    const { context, calls, Configs } = background();
+    const item = { url: 'https://cdn.example.net/file.zip', filename: 'file.zip', requestReferrer: '',
+        requestHeaders: [{ name: 'user-agent', value: 'Observed' }, { name: 'Accept-Language', value: 'ja' },
+            { name: 'X-File', value: 'test' }, { name: 'Cookie', value: 'file=demo' }] };
+    const headers = await context.getDownloadHeaders(item, Configs.rpcList[0]);
+    assert.deepEqual([...headers], ['user-agent: Observed', 'Accept-Language: ja', 'X-File: test', 'Cookie: file=demo']);
+    Configs.webUIOpenStyle = 'tab';
+    await context.launchUI(item);
+    const ui = calls.find(([name]) => name === 'tab')[1].url;
+    assert.equal(new URLSearchParams(ui.split('?')[1]).get('header'), headers.join('\n'));
+    const empty = await context.getDownloadHeaders({ ...item, requestHeaders: [] }, Configs.rpcList[0]);
+    assert.deepEqual([...empty], ['User-Agent: Firefox']);
+    assert.equal(calls.some(([name]) => name === 'cookies'), false);
+});
+
+test('RPC trust and explicit custom headers are respected for captured requests', async () => {
+    const { context, calls } = background();
+    const rpc = { url: 'http://example.org/jsonrpc' };
+    context.Utils.parseUrl = () => ({});
+    context.Utils.formatFilepath = () => '';
+    context.notifyTaskStatus = () => {};
+    context.Aria2Options = { getUriTaskOptions: async () => ({ header: 'x-file: custom\nX-Extra: 1' }),
+        getGlobalOptions: async () => ({}) };
+    context.Aria2 = class {
+        async addUri(url, options) {
+            calls.push(['rpc', options.header]);
+            return { result: 'gid' };
+        }
+    };
+    const item = { url: 'https://cdn.example.net/file.zip', filename: 'file.zip', requestHeaders: [
+        { name: 'Authorization', value: 'example' }, { name: 'X-File', value: 'test' },
+        { name: 'Cookie', value: 'file=demo' }, { name: 'Origin', value: 'https://example.com' }] };
+    await context.send2Aria(item, rpc);
+    const expected = ['Origin: https://example.com', 'User-Agent: Firefox', 'x-file: custom', 'X-Extra: 1'];
+    assert.deepEqual([...calls[0][1]], expected);
+    await context.send2Aria(item, { ...rpc, ignoreInsecure: true });
+    assert.deepEqual([...calls[1][1]], ['Authorization: example', 'Cookie: file=demo', ...expected]);
+});
+
 test('first-party isolation is retried without querying unrelated first parties', async () => {
     const { context, chrome, calls } = background();
     chrome.cookies.getAll = async details => {

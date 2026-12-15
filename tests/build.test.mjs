@@ -39,6 +39,8 @@ test('browser packages preserve Chromium and supply a separate Firefox manifest'
     }
     assert.equal(firefox.permissions.includes('power'), false);
     assert.equal(firefox.permissions.includes('sidePanel'), false);
+    assert.equal(firefox.permissions.includes('webRequest'), true);
+    assert.equal(readJSON('build/chromium/manifest.json').permissions.includes('webRequest'), false);
     assert.equal(firefox.browser_specific_settings.gecko.id, 'aria2-explorer@sitiyou');
     assert.equal(readJSON('build/firefox/_locales/en/messages.json').appName.message,
         "Aria2 Explorer (sitiyou's fork)");

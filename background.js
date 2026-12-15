@@ -157,28 +157,34 @@ async function getCookies(downloadItem) {
     }
 }
 
-async function send2Aria(downloadItem, rpcItem) {
-    let cookieItems = [];
-    try {
-        if (rpcItem.ignoreInsecure || Utils.isLocalhost(rpcItem.url) || /^(https|wss)/i.test(rpcItem.url)) {
-            cookieItems = await getCookies(downloadItem);
+async function getDownloadHeaders(item, rpcItem) {
+    const trusted = !rpcItem || rpcItem.ignoreInsecure || Utils.isLocalhost(rpcItem.url) || /^(https|wss)/i.test(rpcItem.url);
+    const headers = [];
+    if (item.requestHeaders) {
+        for (const { name, value } of item.requestHeaders) {
+            if (!trusted && /^(cookie|authorization)$/i.test(name)) continue;
+            headers.push(name + ": " + value);
         }
-    } catch (error) {
-        console.warn(error.message);
+    } else if (trusted) {
+        const cookies = await getCookies(item);
+        if (cookies.length) headers.push("Cookie: " + cookies.join("; "));
     }
-    let headers = [];
-    if (cookieItems.length > 0) {
-        headers.push("Cookie: " + cookieItems.join("; "));
-    }
-    headers.push("User-Agent: " + navigator.userAgent);
+    if (!headers.some(header => /^user-agent:/i.test(header))) headers.push("User-Agent: " + navigator.userAgent);
+    return headers;
+}
 
+async function send2Aria(downloadItem, rpcItem) {
+    const headers = await getDownloadHeaders(downloadItem, rpcItem);
     let options = await Aria2Options.getUriTaskOptions(rpcItem.url);
-    if (!!options.header) {
-        options.header = options.header.split('\n').filter(item => !/^(cookie|user-agent|connection)/i.test(item));
-        headers = headers.concat(options.header);
+    if (options.header) {
+        const configured = options.header.split(/\r?\n/).filter(h => !/^(cookie|user-agent|connection):/i.test(h));
+        const names = new Set(configured.map(h => h.split(':', 1)[0].toLowerCase()));
+        options.header = headers.filter(h => !names.has(h.split(':', 1)[0].toLowerCase())).concat(configured);
+    } else {
+        options.header = headers;
     }
-    options.header = headers;
-    if (downloadItem.referrer) options.referer = downloadItem.referrer;
+    const referer = downloadItem.requestReferrer ?? downloadItem.referrer;
+    if (referer) options.referer = referer;
     if (downloadItem.filename) options.out = downloadItem.filename;
     if (downloadItem.dir) options.dir = downloadItem.dir;
     if (downloadItem.hasOwnProperty('options')) {
@@ -377,14 +383,11 @@ async function launchUI(info) {
     if (info?.hasOwnProperty("filename") && info.url) { // launched for new task
         const downloadItem = info;
         webUiUrl = webUiUrl + "/new?url=" + encodeURIComponent(btoa(encodeURI(downloadItem.url)));
-        if (downloadItem.referrer && downloadItem.referrer != "" && downloadItem.referrer != "about:blank") {
-            webUiUrl = webUiUrl + "&referer=" + encodeURIComponent(downloadItem.referrer);
+        const referer = downloadItem.requestReferrer ?? downloadItem.referrer;
+        if (referer && referer !== "about:blank") {
+            webUiUrl = webUiUrl + "&referer=" + encodeURIComponent(referer);
         }
-        let header = "User-Agent: " + navigator.userAgent;
-        let cookies = await getCookies(downloadItem);
-        if (cookies.length > 0) {
-            header += "\nCookie: " + cookies.join(";");
-        }
+        const header = (await getDownloadHeaders(downloadItem)).join("\n");
         webUiUrl = webUiUrl + "&header=" + encodeURIComponent(header);
         if (downloadItem.filename) {
             webUiUrl = webUiUrl + "&filename=" + encodeURIComponent(downloadItem.filename);

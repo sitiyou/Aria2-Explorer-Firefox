@@ -31,6 +31,7 @@ def build(browser, gecko_id, name):
             manifest.pop(key, None)
         manifest['permissions'] = [permission for permission in manifest['permissions']
                                    if permission not in ('sidePanel', 'power')]
+        manifest['permissions'].append('webRequest')
         manifest['background'] = {'scripts': ['background.js'], 'type': 'module'}
         manifest['incognito'] = 'spanning'
         manifest['sidebar_action'] = {
