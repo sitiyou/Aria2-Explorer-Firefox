@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +11,21 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const readJSON = path => JSON.parse(readFileSync(new URL('../' + path, import.meta.url), 'utf8'));
 const build = () => execFileSync('python3', ['tools/build.py'], { cwd: root });
 const checksum = path => createHash('sha256').update(readFileSync(new URL('../' + path, import.meta.url))).digest('hex');
+
+test('source ZIP excludes local credentials and direnv state', t => {
+    const dir = mkdtempSync(join(tmpdir(), 'aria2e-source-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    for (const folder of ['tools', 'ui/ariang', '.direnv']) mkdirSync(join(dir, folder), { recursive: true });
+    copyFileSync(join(root, 'tools/source_package.py'), join(dir, 'tools/source_package.py'));
+    for (const path of ['ui/ariang/index.html', '.envrc', '.envrc.local', '.env', '.env.local', '.direnv/state']) {
+        writeFileSync(join(dir, path), 'fixture');
+    }
+    execFileSync('python3', ['tools/source_package.py'], { cwd: dir });
+    const names = execFileSync('python3', ['-c',
+        'import json,zipfile; print(json.dumps(zipfile.ZipFile("build/aria2e-source.zip").namelist()))'],
+        { cwd: dir, encoding: 'utf8' });
+    assert.deepEqual(JSON.parse(names), ['tools/source_package.py', 'ui/ariang/index.html']);
+});
 
 test('browser packages preserve Chromium and supply a separate Firefox manifest', () => {
     build();

@@ -1,5 +1,10 @@
 /build/
 /AGENTS.md
+.envrc
+.envrc.*
+.env
+.env.*
+.direnv/
 __pycache__/
 /web-ext-artifacts/
 /vendor/ariang/node_modules/
