@@ -1,55 +1,54 @@
----
-name: "tagged-release"
-permissions:
-  contents: write
+name: Firefox fork release
 
 on:
   push:
-    tags:
-      - v*
+    tags: ['firefox-v*']
+
+permissions:
+  contents: read
 
 jobs:
-  tagged-release:
-    name: "Tagged Release"
-    runs-on: "ubuntu-latest"    
-    
-    steps:    
-      - name: Checkout
-        uses: actions/checkout@v3
-            
-      - uses: actions/setup-node@v4
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  github-release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          node-version: '22'
-
-      - name: Build AriaNg from source
-        run: python3 tools/build_ariang.py
-
-      - name: Test
-        run: node --test tests/*.test.mjs
-
-      - name: Build browser packages
+          name: release-packages
+          path: build
+      - name: Sign Chromium CRX when a key is configured
+        env:
+          CRX_KEY: ${{ secrets.CHROME_CRX_PRIVATE_KEY }}
         run: |
-          python3 tools/build.py --name "Aria2 Explorer (sitiyou's fork)" --gecko-id 'aria2-explorer@sitiyou'
-          cp build/aria2e-chromium-*.zip build/extension.zip
-          python3 tools/source_package.py
-      
-      - name: Validate Firefox package
-        run: npx --yes web-ext@10.8.0 lint --source-dir build/firefox
+          if [[ -z "$CRX_KEY" ]]; then
+            echo "CHROME_CRX_PRIVATE_KEY is unset. Publishing ZIP packages only."
+            exit 0
+          fi
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' "$CRX_KEY" > "$work/key.pem"
+          unset CRX_KEY
+          unzip -q build/aria2e-chromium-*.zip -d "$work/extension"
+          google-chrome --headless --user-data-dir="$work/profile" \
+            --pack-extension="$work/extension" --pack-extension-key="$work/key.pem"
+          mv "$work/extension.crx" "build/aria2e-$GITHUB_REF_NAME.crx"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Aria2 Explorer Firefox ${GITHUB_REF_NAME#firefox-}" \
+            --notes-file build/release-notes.md build/aria2e-*.zip build/aria2e-*.crx
 
-      - name: Crx
-        uses: "cardinalby/webext-buildtools-chrome-crx-action@v2"
-        with:
-          zipFilePath: "build/extension.zip"
-          crxFilePath: "build/aria2e-${{ github.ref_name }}.crx"
-          privateKey: ${{ secrets.CHROME_CRX_PRIVATE_KEY }}
-
-      - name: Release
-        uses: "marvinpinto/action-automatic-releases@latest"
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          prerelease: false
-          files: |
-            build/aria2e-${{ github.ref_name }}.crx
-            build/aria2e-chromium-*.zip
-            build/aria2e-firefox-*.zip
-            build/aria2e-source.zip
+  amo:
+    needs: verify
+    uses: ./.github/workflows/publish-amo.yml
+    secrets:
+      AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+      AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}

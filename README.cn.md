@@ -1,6 +1,8 @@
 # Aria2 Explorer <span style="float:right">[[返回]](README.md)</span>
 
-**Aria2 Explorer** 是一款为 Chrome 定制的下载任务管理扩展，能够自动拦截或手动添加下载任务到 Aria2 来完成网络资源下载。同时，引入了 [AriaNG](https://www.github.com/mayswind/AriaNg/) 作为前端，方便用户对 Aria2 进行操作和管理。
+**Aria2 Explorer** 可以自动拦截下载或手动添加任务到 aria2，并内置 [AriaNg](https://github.com/mayswind/AriaNg/) 供你管理下载。此分支独立维护，支持桌面版 Firefox。
+
+[从 Firefox 附加组件商店安装](https://addons.mozilla.org/zh-CN/firefox/addon/aria2-explorer-sitiyou-s-fork/) · [更新日志](CHANGELOG.md)
 
 ## 📑 如何使用
 
@@ -9,7 +11,7 @@
 3. 从[在线商店](#-安装地址)安装浏览器扩展
 4. 在扩展选项中打开 `自动拦截下载`，并根据需求配置其他选项
 
-完成后，既可在Chrome中享受高速下载体验。
+配置完成后，扩展会将符合过滤条件的下载交给 aria2。
 
 ## ⭐ 功能特性
 
@@ -68,11 +70,9 @@ chrome.runtime.sendMessage(`Aria2-Explorer extension ID`, downloadItem)
 
 ### Firefox
 
-此分支新增桌面 Firefox 支持，要求 Firefox 140 或以上版本，包含当前 ESR。
-本地安装时，打开 `about:debugging#/runtime/this-firefox`，点击“临时载入附加组件”，
-选择本地构建中的 `build/firefox/manifest.json`。
-构建方法见[开发说明](docs/development.md)。临时安装在 Firefox 退出后失效；
-长期安装需要经过 Mozilla 签名的安装包。此分支尚未上架 AMO。
+[安装 Aria2 Explorer (sitiyou's fork)](https://addons.mozilla.org/zh-CN/firefox/addon/aria2-explorer-sitiyou-s-fork/)，支持桌面版 Firefox 140 及以上版本，包含 ESR。商店提供经 Mozilla 签名的更新。暂不支持 Android。
+
+本地测试请参阅[开发说明](docs/development.md)。
 
 Firefox 使用原生侧栏，不支持阻止系统休眠。设置非零文件大小门槛后，
 若下载完成前仍无法确定大小，则保留 Firefox 下载，不强制接管。
@@ -95,6 +95,11 @@ Firefox 使用原生侧栏，不支持阻止系统休眠。设置非零文件大
 发送到用户配置的 aria2 服务端；RPC 请求还可能包含配置的 aria2 认证密钥。
 请仅使用可信的服务端。设置保存在本地；用户可以选择上传至浏览器同步服务，
 同步内容包含所配置的 RPC 连接信息和密钥。
+
+Firefox 自动拦截下载时，扩展通过 `webRequest` 跟踪跳转，向 aria2 传递最终下载请求的
+来源、语言、网站自定义请求头等信息，可能包含 Cookie 和 Authorization 等身份凭据。
+浏览器未发送来源或扩展无法唯一匹配请求时，扩展不会自动添加来源地址。
+最终仍需 POST 提交的下载由浏览器完成。
 
 内置 AriaNg 前端不会请求远端公告或嵌入远端页面。只有在用户主动点击帮助链接时，
 才会打开上游 AriaNg 仓库。Firefox 安装提示会声明下载集成所传输的数据类别。

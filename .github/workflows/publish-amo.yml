@@ -1,0 +1,49 @@
+name: Submit Firefox update to AMO
+
+on:
+  workflow_call:
+    secrets:
+      AMO_JWT_ISSUER:
+        required: true
+      AMO_JWT_SECRET:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/firefox-v')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: amo-listed
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: release-packages
+          path: build
+      - name: Check the existing listing and version
+        run: |
+          unzip -q build/aria2e-firefox-*.zip -d build/firefox
+          python3 tools/release.py "$GITHUB_REF_NAME" --check-amo
+      - name: Install Mozilla web-ext
+        run: npm install --prefix "$RUNNER_TEMP/amo" --no-audit --no-fund web-ext@10.8.0
+      - name: Submit listed update and readable source
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          : "${WEB_EXT_API_KEY:?Set AMO_JWT_ISSUER in GitHub Actions secrets}"
+          : "${WEB_EXT_API_SECRET:?Set AMO_JWT_SECRET in GitHub Actions secrets}"
+          "$RUNNER_TEMP/amo/node_modules/.bin/web-ext" sign \
+            --channel listed --source-dir build/firefox \
+            --amo-metadata build/amo-metadata.json \
+            --upload-source-code build/aria2e-source.zip \
+            --approval-timeout 0

@@ -8,17 +8,19 @@ node --test tests/*.test.mjs
 python3 tools/build.py
 ```
 
-An end-to-end check drives the Firefox package in a real browser. It needs `aria2c` on
-`PATH` and Firefox Developer Edition (or set `FIREFOX_BIN`):
+The Firefox end-to-end check needs Node.js 22.12 or later, `aria2c` on
+`PATH`, and a desktop Firefox binary. Set `FIREFOX_BIN` to its absolute path.
+The default path points to Firefox Developer Edition on macOS.
 
 ```sh
-npm install
-npm run e2e:firefox
+npm ci --ignore-scripts
+FIREFOX_BIN="$(command -v firefox)" npm run e2e:firefox
 ```
 
 It starts two aria2 servers, saves one and then the other in the options page while
 AriaNg stays open, checks that the open AriaNg follows the change, and opens a task
-detail page. It checks the new task, settings and status pages for script errors,
+detail page. It verifies that new task input survives a second RPC change
+and checks the new task, settings and status pages for script errors. It
 then opens the popup page at the selected task. Set `HEADFUL=1` to show the
 browser. Screenshots are written to `tests/e2e/artifacts/`.
 
@@ -42,6 +44,13 @@ The linter reports guarded Chromium-only APIs and warnings in bundled libraries.
 Review the warnings; a lint pass is not an AMO approval or a replacement for
 browser testing.
 
+## AriaNg integration
+
+When a different page changes the RPC connection, idle task lists and the
+status page reload automatically. New tasks, settings, task details and
+open dialogs retain their state and offer a reload button. Until reloaded,
+these pages continue to use the previous server.
+
 ## Firefox behavior
 
 - Desktop Firefox 140 or later is required, including current desktop ESR.
@@ -53,6 +62,26 @@ browser testing.
   checked every 100 ms while filename or size metadata is unavailable, and are
   also updated from download change events. Only downloads seen after capture
   was enabled are considered.
+- Firefox uses read-only `webRequest` events to track HTTP redirects by
+  request ID. The in-memory map holds up to 128 active requests. Requests
+  expire after 30 seconds per hop. Pending downloads keep their candidates
+  while waiting for metadata. Disabling capture clears both collections.
+- Match the initial or final URL, initiating page, cookie store, private mode
+  and tab ID when available. Use size, filename and MIME type to distinguish
+  concurrent requests. Recently created downloads can pick up late network
+  events during the first 250 ms. An ambiguous match omits observed headers.
+- Only the final GET request's headers are used for direct RPC and the AriaNg
+  confirmation page. Keep the original page for filters and cookie partitioning.
+  The Firefox download API can expose that page even when Firefox sent no
+  Referer. A matched request supplies its own cookies. Direct RPC keeps the
+  existing server trust check for Cookie and Authorization. Allow aria2 to set
+  connection, encoding, range and framing headers. Explicit custom headers
+  override matching captured headers.
+- Use the browser filename first, then a basename from Content-Disposition.
+  Use Content-Length for full responses and the total from Content-Range for
+  partial responses when browser metadata is missing. Final POST requests and
+  responses other than HTTP 200 or 206 stay in the browser. A POST that
+  redirects to a successful GET can be captured without resubmitting the form.
 - With a nonzero size threshold, unknown-size downloads remain in the browser
   until their size becomes available. Downloads that finish before a decision
   can be made stay in the browser. With a zero threshold, unknown size alone
@@ -75,20 +104,60 @@ browser testing.
 - Firefox does not expose Chromium's window-bounds change event, so this version
   does not persist resized popup-window bounds on Firefox.
 
+## Fork versions and upstream changes
+
+The current baseline is [Alex Hua's v2.8.3](https://github.com/alexhua/Aria2-Explorer/tree/b45f6aac4e3f170262935b375b8289d07103ca4f)
+at `b45f6aac4e3f170262935b375b8289d07103ca4f`. The first three fields of
+`manifest.json` identify that baseline. Increment the fourth field for each
+fork release, starting at 1. The first update to the existing AMO release
+`2.8.3` is `2.8.3.1`.
+
+Review changes with `git fetch upstream --tags` and
+`git log v2.8.3..upstream/master --oneline`. Record the upstream commit when
+porting an individual fix. Keep the baseline unchanged for these ports.
+After a full migration, update the baseline link and hash here, set the first
+three fields to the new upstream version, and restart the fork revision at 1.
+The resulting version must exceed the last published release.
+
 ## Release identity and AMO submission
 
-The build script defaults to the fork identity `Aria2 Explorer (sitiyou's fork)`
-and Gecko ID `aria2-explorer@sitiyou`. Confirm the ID is available in AMO before
-submission. Generate the Firefox package and source archive with:
+The [existing AMO listing](https://addons.mozilla.org/en-US/firefox/addon/aria2-explorer-sitiyou-s-fork/)
+uses the name `Aria2 Explorer (sitiyou's fork)` and Gecko ID
+`aria2-explorer@sitiyou`. Keep that ID stable. Store the issuer and secret
+from the [AMO credentials page](https://addons.mozilla.org/developers/addon/api/key/)
+as GitHub Actions repository secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`.
+Only the AMO submission step receives these values. The optional
+`CHROME_CRX_PRIVATE_KEY` enables Chromium CRX signing in the GitHub job.
 
-```sh
-python3 tools/build.py firefox
-python3 tools/source_package.py
-```
+1. Update the manifest and prepend a `## 2.8.3.1` section in `CHANGELOG.md`
+   using the new version. Include `### English` and `### 简体中文` in that order.
+2. Run the builds and tests above, then check the release locally. Substitute
+   the intended tag in both commands. The second command reads the public
+   listing. Neither command publishes anything.
 
-Keep that ID for subsequent versions. The tagged-release workflow builds both
-browser ZIPs and a source archive, but does not sign or submit the Firefox
-package. The Chromium CRX signing step still requires `CHROME_CRX_PRIVATE_KEY`.
+   ```sh
+   python3 tools/source_package.py
+   python3 tools/release.py firefox-v2.8.3.1
+   python3 tools/release.py firefox-v2.8.3.1 --check-amo
+   ```
+
+3. Review `build/release-notes.md`, `build/amo-metadata.json` and the ZIPs.
+   Publish the matching `firefox-v2.8.3.1` tag on the reviewed commit when ready.
+   The tag triggers both public release jobs. Upstream `v*` tags do not.
+4. Check the GitHub Actions run and the AMO Developer Hub. Mozilla approval
+   and signing happen after submission.
+
+Branch pushes and pull requests run `ci.yml` without publishing. For fork
+tags, `release.yml` reuses CI and passes the same verified artifacts to the
+GitHub Release job and `publish-amo.yml`. GitHub distributes unsigned browser
+ZIPs, the readable source ZIP, and a CRX if configured. The AMO job checks
+the public version and submits the Firefox build, translated release notes,
+reviewer instructions and source ZIP through `web-ext sign --channel listed`.
+
+If only one job fails, rerun the failed job. Before retrying an AMO submission,
+check the Developer Hub for pending versions. The public version check cannot
+see them. If AMO accepted the version but the source upload failed, attach the
+matching source ZIP to that version in the Developer Hub.
 
 The Firefox manifest declares transmission of authentication information,
 browsing activity, website content, and website activity because the configured

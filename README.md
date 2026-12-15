@@ -1,6 +1,8 @@
 # Aria2 Explorer <span style="float:right">[[中文]](README.cn.md)</span>
 
-**Aria2 Explorer** is an extension that could export URLs to Aria2 to complete downloads and imports [AriaNG](https://www.github.com/mayswind/AriaNg/) as a built-in management frontend.
+**Aria2 Explorer** sends browser downloads to aria2 and includes [AriaNg](https://github.com/mayswind/AriaNg/) for managing tasks. This independently maintained fork supports desktop Firefox.
+
+[Install from Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/aria2-explorer-sitiyou-s-fork/) · [Changelog](CHANGELOG.md)
 
 ## 📑How to use
 
@@ -67,12 +69,9 @@ chrome.runtime.sendMessage(`Aria2-Explorer extension ID`, downloadItem)
 
 ### Firefox
 
-This fork adds desktop Firefox support (Firefox 140 or later, including current ESR).
-For a local installation, open `about:debugging#/runtime/this-firefox`, choose
-**Load Temporary Add-on**, and select `build/firefox/manifest.json` from a local
-build. See [development instructions](docs/development.md) to create the package.
-Temporary installations last until Firefox exits; permanent installation requires
-a Mozilla-signed package. This fork is not yet published on AMO.
+[Install Aria2 Explorer (sitiyou's fork)](https://addons.mozilla.org/en-US/firefox/addon/aria2-explorer-sitiyou-s-fork/) on desktop Firefox 140 or later, including ESR. Firefox Add-ons distributes signed updates. Android is unsupported.
+
+For local testing, see the [development guide](docs/development.md).
 
 Firefox supports the native sidebar. System keep-awake is unavailable, and
 unknown-size downloads stay in Firefox when a nonzero size threshold cannot be
@@ -97,6 +96,13 @@ and relevant website cookies to the aria2 server you configure. RPC requests may
 also include your configured aria2 authentication secret. Only use servers you
 trust. Settings are stored locally; uploading settings to browser sync is
 optional and includes configured RPC connection information and secrets.
+
+For automatic downloads on Firefox, the extension uses `webRequest` to track
+redirects and forward the final download request's headers to aria2. These can
+include the referrer, language, site-specific headers, cookies and authorization
+credentials. The extension omits the referrer when Firefox withheld it or the
+request cannot be uniquely matched. Downloads that still require POST after
+redirects stay in the browser.
 
 The bundled AriaNg frontend does not fetch remote announcements or embed
 remote pages. Its Help link opens the upstream AriaNg repository only when you
