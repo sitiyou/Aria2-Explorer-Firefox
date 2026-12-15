@@ -549,6 +549,7 @@
             try {
                 options = angular.fromJson(serializedOptions) || {};
             } catch (e) {
+                ariaNgLogService.warn('[root] Cannot read changed RPC settings');
                 return null;
             }
 
@@ -567,9 +568,17 @@
                 return;
             }
 
-            if (getRpcConnectionsSignature(event.oldValue) !== getRpcConnectionsSignature(event.newValue)) {
+            var signature = getRpcConnectionsSignature(event.newValue);
+            if (signature === null || signature === getRpcConnectionsSignature(event.oldValue)) {
+                return;
+            }
+
+            var canReload = ['/downloading', '/waiting', '/stopped', '/status'].indexOf($location.path()) !== -1;
+            if (canReload && !isAnyTextboxOrTextareaFocus() && !angular.element('body.modal-open, form.ng-dirty').length) {
                 ariaNgLogService.info('[root] rpc settings were changed by another page, reloading');
                 $window.location.reload();
+            } else {
+                ariaNgNotificationService.notifyReloadRequired();
             }
         });
 

@@ -3,11 +3,13 @@
 The Firefox package embeds AriaNg 1.3.15 from the upstream source release at
 https://github.com/mayswind/AriaNg/tree/1.3.15. Its source, MIT license,
 `package.json`, and lockfile are included in `vendor/ariang/`. The source
-changes upgrade AngularJS and its core modules to 1.8.3, add AngularJS's `ng-csp` directive, and use a fixed build identifier so
+changes upgrade AngularJS and its core modules to 1.8.3, add the `ng-csp`
+directive, and use a fixed build identifier so
 the output is reproducible without Git metadata. The AngularJS link whitelist
 also permits Firefox and Chromium extension URLs for task navigation. The Firefox extension settings
 integration uses AriaNg's existing `AriaNg.Options` local-storage key and
-`extendRpcServers` option format.
+`extendRpcServers` option format. RPC changes reload idle task lists and
+the status page. Editing views prompt the user to reload manually.
 
 The upstream AriaNg build bundles third-party dependencies declared in its
 `package.json` and pinned by `package-lock.json`. Their original sources can be

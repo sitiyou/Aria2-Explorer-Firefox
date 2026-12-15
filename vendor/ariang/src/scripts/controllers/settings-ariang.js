@@ -3,7 +3,6 @@
 
     angular.module('ariaNg').controller('AriaNgSettingsController', ['$rootScope', '$scope', '$routeParams', '$window', '$interval', '$timeout', '$filter', 'clipboard', 'ariaNgLanguages', 'ariaNgCommonService', 'ariaNgVersionService', 'ariaNgKeyboardService', 'ariaNgNotificationService', 'ariaNgLocalizationService', 'ariaNgLogService', 'ariaNgFileService', 'ariaNgSettingService', 'ariaNgMonitorService', 'ariaNgTitleService', 'aria2SettingService', function ($rootScope, $scope, $routeParams, $window, $interval, $timeout, $filter, clipboard, ariaNgLanguages, ariaNgCommonService, ariaNgVersionService, ariaNgKeyboardService, ariaNgNotificationService, ariaNgLocalizationService, ariaNgLogService, ariaNgFileService, ariaNgSettingService, ariaNgMonitorService, ariaNgTitleService, aria2SettingService) {
         var extendType = $routeParams.extendType;
-        var lastRefreshPageNotification = null;
 
         var getFinalTitle = function () {
             return ariaNgTitleService.getFinalTitleByGlobalStat({
@@ -25,21 +24,6 @@
             }
 
             return null;
-        };
-
-        var setNeedRefreshPage = function () {
-            if (lastRefreshPageNotification) {
-                return;
-            }
-
-            lastRefreshPageNotification = ariaNgNotificationService.notifyInPage('', 'Configuration has been modified, please reload the page for the changes to take effect.', {
-                delay: false,
-                type: 'info',
-                templateUrl: 'views/notification-reloadable.html',
-                onClose: function () {
-                    lastRefreshPageNotification = null;
-                }
-            });
         };
 
         $scope.context = {
@@ -199,27 +183,27 @@
         };
 
         $scope.setWebSocketReconnectInterval = function (value) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.setWebSocketReconnectInterval(value);
         };
 
         $scope.setTitleRefreshInterval = function (value) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.setTitleRefreshInterval(value);
         };
 
         $scope.setGlobalStatRefreshInterval = function (value) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.setGlobalStatRefreshInterval(value);
         };
 
         $scope.setDownloadTaskRefreshInterval = function (value) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.setDownloadTaskRefreshInterval(value);
         };
 
         $scope.setRPCListDisplayOrder = function (value) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.setRPCListDisplayOrder(value);
         };
 
@@ -328,7 +312,7 @@
         };
 
         $scope.addNewRpcSetting = function () {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
 
             var newRpcSetting = ariaNgSettingService.addNewRpcSetting();
             $scope.context.rpcSettings.push(newRpcSetting);
@@ -337,7 +321,7 @@
         };
 
         $scope.updateRpcSetting = function (setting, field) {
-            setNeedRefreshPage();
+            ariaNgNotificationService.notifyReloadRequired();
             ariaNgSettingService.updateRpcSetting(setting, field);
         };
 
@@ -345,7 +329,7 @@
             var rpcName = (setting.rpcAlias ? setting.rpcAlias : setting.rpcHost + ':' + setting.rpcPort);
 
             ariaNgCommonService.confirm('Confirm Remove', 'Are you sure you want to remove rpc setting "{rpcName}"?', 'warning', function () {
-                setNeedRefreshPage();
+                ariaNgNotificationService.notifyReloadRequired();
 
                 var currentIndex = $scope.getCurrentRpcTabIndex();
                 var index = $scope.context.rpcSettings.indexOf(setting);

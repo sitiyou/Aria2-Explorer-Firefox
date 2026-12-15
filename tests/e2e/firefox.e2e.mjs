@@ -197,6 +197,17 @@ async function main() {
         const { version: aria2Version } = await bravo.call('aria2.getVersion');
         await recordPageErrors(ariaNg);
         await visitAriaNgPages(ariaNg, aria2Version);
+        await ariaNg.evaluate(() => { location.hash = '#!/new'; });
+        const urls = 'textarea[name="urls"]';
+        const draft = 'https://example.org/draft.zip';
+        await poll(ariaNg, 'the new task form', selector => !!document.querySelector(selector), urls);
+        await ariaNg.type(urls, draft);
+        await saveRpcInOptions(options, alpha, 'Alpha');
+        await poll(ariaNg, 'a manual reload action', () => !!document.querySelector('.ui-notification .close-notification'));
+        if (await ariaNg.$eval(urls, input => input.value) !== draft) throw new Error('RPC change lost the draft');
+        await saveRpcInOptions(options, bravo, 'Bravo');
+        console.log('ok   RPC changes preserve new task input and offer a manual reload');
+
         const pageErrors = await ariaNg.evaluate(() => window.e2ePageErrors);
         if (pageErrors.length) throw new Error(`AriaNg reported errors:\n${pageErrors.join('\n')}`);
         console.log('ok   AriaNg pages render without script errors');

@@ -2,6 +2,7 @@
     'use strict';
 
     angular.module('ariaNg').factory('ariaNgNotificationService', ['$window', 'Notification', 'ariaNgConstants', 'ariaNgCommonService', 'ariaNgStorageService', 'ariaNgLocalizationService', 'ariaNgLogService', 'ariaNgSettingService', function ($window, Notification, ariaNgConstants, ariaNgCommonService, ariaNgStorageService, ariaNgLocalizationService, ariaNgLogService, ariaNgSettingService) {
+        var lastRefreshPageNotification = null;
         var isSupportBrowserNotification = !!$window.Notification;
 
         var isBrowserNotifactionGranted = function (permission) {
@@ -204,6 +205,20 @@
             },
             notifyTaskError: function (task) {
                 this.notifyViaBrowser('Download Error', (task && task.taskName ? task.taskName : ''));
+            },
+            notifyReloadRequired: function () {
+                if (lastRefreshPageNotification) {
+                    return;
+                }
+
+                lastRefreshPageNotification = this.notifyInPage('', 'Configuration has been modified, please reload the page for the changes to take effect.', {
+                    delay: false,
+                    type: 'info',
+                    templateUrl: 'views/notification-reloadable.html',
+                    onClose: function () {
+                        lastRefreshPageNotification = null;
+                    }
+                });
             },
             notifyInPage: function (title, content, options) {
                 if (!options) {
