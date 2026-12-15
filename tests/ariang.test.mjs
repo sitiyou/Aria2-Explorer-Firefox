@@ -53,3 +53,23 @@ test('AriaNg trusts extension task links without trusting executable URLs', asyn
         assert.equal(whitelist.test(url), false, url);
     }
 });
+
+test('popup keeps the task route and adjusts the frame for default zoom when supported', async () => {
+    const script = await read('ui/popup.js');
+    const hash = '#!/task/detail/123';
+    for (const zoom of [undefined, 1, 1.25, 0.8]) {
+        const frame = { offsetWidth: 790, offsetHeight: 580, style: {} };
+        const tabs = zoom ? { getZoomSettings: callback => callback({ defaultZoomFactor: zoom }) } : {};
+        vm.runInNewContext(script, {
+            chrome: { tabs, runtime: {} }, location: { hash },
+            document: { getElementById: id => id === 'ariang' && frame }
+        });
+        assert.equal(frame.src, 'ariang/index.html' + hash);
+        if (zoom && zoom !== 1) {
+            assert.equal(frame.style.width, Math.floor(790 / zoom) + 'px');
+            assert.equal(frame.style.height, Math.floor(580 / zoom) + 'px');
+        } else {
+            assert.deepEqual(frame.style, {});
+        }
+    }
+});
