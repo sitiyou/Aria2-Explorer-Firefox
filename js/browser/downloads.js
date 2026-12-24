@@ -1,4 +1,24 @@
 import { matchesDownload, readRequest, readResponse, selectRequest } from './downloadRequest.js';
+import Utils from '../utils.js';
+import { reportError } from '../logger.js';
+
+function browserDownloadOptions(downloadItem, url = downloadItem.url) {
+    const options = { url };
+    if (!downloadItem.multiTask && downloadItem.filename) options.filename = downloadItem.filename;
+    if (Utils.isFirefox) {
+        options.incognito = downloadItem.incognito ?? chrome.extension.inIncognitoContext;
+        if (downloadItem.cookieStoreId) options.cookieStoreId = downloadItem.cookieStoreId;
+    }
+    return options;
+}
+
+export async function downloadInBrowser(item) {
+    const urls = item.multiTask ? item.url.split('\n') : [item.url];
+    for (const url of urls) {
+        await chrome.downloads.download(browserDownloadOptions(item, url));
+    }
+    return true;
+}
 
 export default class DownloadCapture {
     constructor(onDownload, getMinimumSize, downloads = chrome.downloads) {
@@ -86,6 +106,10 @@ export default class DownloadCapture {
         }
     }
 
+    resumePending() {
+        for (const { item } of [...this.pending.values()]) this.capture(item);
+    }
+
     scheduleMetadataPoll() {
         if (this.pollTimer !== null || !this.pending.size) return;
         this.pollTimer = setTimeout(() => this.pollMetadata(), 100);
@@ -103,7 +127,7 @@ export default class DownloadCapture {
                 else this.pending.delete(id);
             }
         } catch (error) {
-            console.warn('Download metadata lookup failed:', error);
+            reportError('Download metadata lookup failed', error);
         }
         this.scheduleMetadataPoll();
     }
@@ -129,9 +153,10 @@ export default class DownloadCapture {
         }
         const fileSize = size >= 0 ? size : request?.size;
         const filename = item.filename?.split(/[\\/]/).pop() || request?.filename;
-        if (!filename || (this.getMinimumSize() > 0 && !(fileSize >= 0)) || (!request && waitingForRequest)) {
+        const minimum = this.getMinimumSize();
+        if (minimum === null || !filename || (minimum > 0 && !(fileSize >= 0)) || (!request && waitingForRequest)) {
             this.pending.set(item.id, { item: { ...item }, candidates: !candidates.length && waitingForRequest ? undefined : candidates });
-            this.scheduleMetadataPoll();
+            if (minimum !== null) this.scheduleMetadataPoll();
             return;
         }
         this.pending.delete(item.id);
@@ -151,6 +176,6 @@ export default class DownloadCapture {
             originalUrl: request?.redirects[0]?.url ?? item.url,
             finalUrl: request?.url ?? item.finalUrl
         };
-        Promise.resolve(this.onDownload(downloadItem)).catch(error => console.warn('Download capture failed:', error));
+        Promise.resolve(this.onDownload(downloadItem)).catch(error => reportError('Download capture failed', error));
     }
 }

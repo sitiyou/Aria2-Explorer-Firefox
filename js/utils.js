@@ -12,36 +12,33 @@ class Utils {
     static exportRpcToAriaNg(rpcList, ariaNgOptions) {
 
         if (!ariaNgOptions || !Object.keys(ariaNgOptions).length)
-            ariaNgOptions = DefaultAriaNgOptions;
+            ariaNgOptions = structuredClone(DefaultAriaNgOptions);
 
-        ariaNgOptions.extendRpcServers = [];
-
-        let uniqueRpcList = this.compactRpcList(rpcList);
-        /* export rpc list to ariaNG options */
-        try {
-            for (const i in uniqueRpcList) {
-                let target = {};
-                if (i == 0) {
-                    target = ariaNgOptions;
-                } else {
-                    target.rpcId = Utils.generateUid();
-                    target.httpMethod = 'POST';
-                }
-                let url = new URL(uniqueRpcList[i].url);
-                target.rpcAlias = uniqueRpcList[i].name;
-                target.protocol = url.protocol.replace(':', '');
-                target.rpcHost = url.hostname;
-                target.rpcPort = url.port;
-                target.rpcInterface = url.pathname.replace('/', '');
-                target.secret = btoa(decodeURIComponent(url.password));
-                if (i > 0)
-                    ariaNgOptions.extendRpcServers.push(target);
+        const saved = ariaNgOptions.extendRpcServers || [];
+        const servers = this.compactRpcList(rpcList);
+        const additional = [];
+        for (const [index, server] of servers.entries()) {
+            const url = new URL(server.url);
+            const protocol = url.protocol.slice(0, -1);
+            const rpcInterface = url.pathname.slice(1);
+            let target = ariaNgOptions;
+            if (index > 0) {
+                const previous = saved.find(item => item.rpcHost === url.hostname && item.rpcPort === url.port &&
+                    item.rpcInterface === rpcInterface && item.protocol === protocol);
+                target = previous || { rpcId: Utils.generateUid(), httpMethod: 'POST' };
+                additional.push(target);
             }
-        } catch (error) {
-            console.warn(`exportRpcToAriaNg: error = ${error}`);
+            Object.assign(target, {
+                rpcAlias: server.name, protocol, rpcHost: url.hostname, rpcPort: url.port, rpcInterface,
+                secret: btoa(decodeURIComponent(url.password))
+            });
         }
-
+        ariaNgOptions.extendRpcServers = additional;
         return ariaNgOptions;
+    }
+
+    static matchRule(value, rule) {
+        return new RegExp('^' + rule.replaceAll('*', '.*') + '$').test(value);
     }
 
     static compactRpcList(rpcList) {
@@ -114,13 +111,13 @@ class Utils {
      * @return {object} An object contains RPC URL and secret key
      */
     static parseUrl(url) {
-        let rpcUrl = '', secretKey = '';
+        let rpcUrl, secretKey;
         try {
             let urlObject = new URL(url);
             rpcUrl = urlObject.origin + urlObject.pathname;
             secretKey = decodeURIComponent(urlObject.password);
         } catch (error) {
-            console.warn('Stored Rpc Url is invalid! URL ="' + url + '"');
+            throw new TypeError('Invalid RPC URL');
         }
         return { rpcUrl, secretKey };
     }
@@ -141,8 +138,7 @@ class Utils {
                 url.password = encodeURIComponent(secretKey);
             }
         } catch (error) {
-            console.warn('Input a invalid RPC URL! URL ="' + rpcUrl + '"');
-            return '';
+            throw new TypeError('Invalid RPC URL');
         }
         return url.toString();
     }
@@ -231,31 +227,6 @@ class Utils {
         if (!/^(http|ws)s?:$/.test(url.protocol)) return "INVALID";
         if (!Utils.isLocalhost(rpcUrl) && /^(http|ws):$/.test(url.protocol)) return "WARNING"
         return "VALID";
-    }
-
-    /**
-     *  Show a Chrome notification
-     * 
-     * @param {object} content Refer to Chrome NotificationOptions
-     * @param {string} id Notification Identifier
-     */
-    static showNotification(content, id = "NID_DEFAULT") {
-        let option = {
-            type: "basic",
-            title: "Title",
-            message: "Sample",
-            iconUrl: "images/logo64.png",
-            requireInteraction: false
-        };
-        Object.assign(option, content);
-        if (Utils.isFirefox) {
-            if (option.contextMessage) option.message += '\n' + option.contextMessage;
-            delete option.contextMessage;
-            delete option.buttons;
-            delete option.requireInteraction;
-            delete option.silent;
-        }
-        chrome.notifications.create(id, option).catch(error => console.warn('Notification failed:', error));
     }
 
     static getWebStoreUrl() {

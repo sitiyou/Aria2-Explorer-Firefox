@@ -44,6 +44,32 @@ The linter reports guarded Chromium-only APIs and warnings in bundled libraries.
 Review the warnings; a lint pass is not an AMO approval or a replacement for
 browser testing.
 
+## Runtime architecture
+
+`background.js` wires the shared services and managers. It registers listeners
+synchronously while `ConfigService` reads local settings and `TabContext` queries
+the active tab. Storage changes during the read take precedence over the
+snapshot. Events that depend on either value wait for both. Once ready, UI
+actions call the sidebar API in the original user gesture.
+
+- `js/background/EventHandler.js` routes browser events and extension messages.
+  The entry point applies settings changes to the affected managers. Menu and
+  content script operations run in order, independently of download capture.
+- `js/browser/downloads.js` and `downloadRequest.js` track browser events and
+  request metadata. `CaptureManager` checks the filters and waits for cancellation.
+  `DownloadManager` selects an RPC server and prepares the handoff.
+- `UIManager`, `MenuManager`, `NotificationManager` and `MonitorManager` own their
+  respective state. Browser-specific cookie, sidebar, menu and notification
+  operations live in `js/browser/`.
+- `js/options.js` binds the options page. `js/options/` contains the form,
+  RPC editor and configuration transfer code. The page shares `ConfigService`
+  with the background through `storage.local`. Each context has its own instance.
+  `RpcSyncService` updates AriaNg on RPC changes and successful saves.
+
+The design draws on the module boundaries and startup sequence in
+[upstream v3.0.1](https://github.com/alexhua/Aria2-Explorer/tree/e6e1ba741c065b16511370c18f5a9b142aef1c90).
+The fork keeps its existing browser adapters, settings format and AriaNg build.
+
 ## AriaNg integration
 
 When a different page changes the RPC connection, idle task lists and the

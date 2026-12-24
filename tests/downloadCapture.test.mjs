@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import DownloadCapture from '../js/downloadCapture.js';
+import DownloadCapture from '../js/browser/downloads.js';
 
 function event() {
     const listeners = new Set();
