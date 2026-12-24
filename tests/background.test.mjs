@@ -282,3 +282,114 @@ test('download IDs are not used for sidebar tab scoping and unrelated errors rea
     await assert.rejects(ui.launchUI(), /invalid window/);
     assert.equal(calls.some(([key]) => key === 'tab'), false);
 });
+
+test('source filters include the final CDN, group alternatives and prioritize extension IDs', () => {
+    const { capture, Configs } = background();
+    const item = { url: 'https://cdn.test/file', referrer: 'https://source.test/', state: 'in_progress',
+        filename: 'file.zip', fileSize: 20 * 1024 * 1024 };
+    Configs.blockedSites = [' OTHER|CDN.TEST '];
+    assert.equal(capture.shouldCapture(item), false);
+    assert.equal(capture.shouldCapture({ ...item, url: 'https://notcdn.test/' }), true);
+    Configs.blockedSites = ['*'];
+    Configs.allowedSites = ['approved', '*.test'];
+    assert.equal(capture.shouldCapture({ ...item, byExtensionId: 'blocked' }), false);
+    assert.equal(capture.shouldCapture({ ...item, byExtensionId: 'approved' }), true);
+    assert.equal(capture.shouldCapture(item), true);
+});
+
+test('an invalid RPC pattern leaves the browser download untouched', async () => {
+    const { capture, Configs, calls } = background();
+    Configs.rpcList.push({ pattern: '[' });
+    await assert.rejects(capture.captureDownload({ url: 'https://cdn.test/file', filename: 'file.zip',
+        state: 'in_progress', fileSize: 20 * 1024 * 1024 }), SyntaxError);
+    assert.deepEqual(calls, []);
+});
+
+test('Alt bypass is single-use, expires after eight seconds and belongs to its tab', t => {
+    t.mock.timers.enable({ apis: ['Date'] });
+    const { capture, Configs } = background();
+    Configs.checkClick = true;
+    const item = { tabId: 4, url: 'https://cdn.test/file', filename: 'file.zip',
+        state: 'in_progress', fileSize: 20 * 1024 * 1024 };
+    capture.recordClick(4, true);
+    assert.equal(capture.shouldCapture({ ...item, tabId: 5 }), true);
+    assert.equal(capture.shouldCapture(item), false);
+    assert.equal(capture.shouldCapture(item), true);
+    capture.recordClick(4, true);
+    t.mock.timers.tick(8000);
+    assert.equal(capture.shouldCapture(item), true);
+});
+
+test('notification IDs distinguish servers with the same GID and leave existing tabs alone', async () => {
+    const { taskNotificationId } = await import('../js/background/NotificationManager.js');
+    for (const firefox of [true, false]) {
+        const { ui, chrome, calls } = background(firefox);
+        const gid = '0123456789abcdef';
+        const id = await taskNotificationId('http://token:hidden@localhost:6800/jsonrpc', gid);
+        assert.equal(id, await taskNotificationId('http://localhost:6800/jsonrpc', gid));
+        assert.notEqual(id, await taskNotificationId('http://localhost:6801/jsonrpc', gid));
+        chrome.tabs.query = async () => assert.fail('must not reuse the draft tab');
+        await ui.launchUI(id);
+        assert.equal(calls[0][0], 'tab');
+        const url = new URL(calls[0][1].url);
+        assert.equal(url.hash, '#!/task/detail/' + gid);
+        assert.match(url.search, /^\?rpc=[a-f0-9]{64}$/);
+        assert.doesNotMatch(id + url, /hidden|localhost/);
+    }
+});
+
+test('restored popup tracking validates bounds and protects drafts and unrelated windows on blur', async () => {
+    const { ui, Configs, chrome, calls } = background();
+    Configs.webUIOpenStyle = 'window';
+    const index = chrome.runtime.getURL('ui/ariang/index.html');
+    const popup = { id: 8, type: 'popup', width: 870, height: 600, tabs: [{ url: index + '#!/waiting' }] };
+    const windows = [popup, { ...popup, id: 9, tabs: [{ url: index + '#!/new' }] },
+        { ...popup, id: 10, tabs: [{ url: 'https://example.org/' }] },
+        { ...popup, id: 11, tabs: [...popup.tabs, ...popup.tabs] }, { ...popup, id: 12, focused: true }];
+    chrome.windows.getAll = async () => windows;
+    chrome.windows.remove = async id => calls.push(['close', id]);
+    chrome.storage.local.set = async data => calls.push(['bounds', data.uiWindowBounds]);
+    await ui.restoreWindows();
+    await ui.focusChanged(1);
+    assert.deepEqual(calls, []);
+    Configs.windowBlurClose = true;
+    await ui.focusChanged(-1);
+    assert.deepEqual(calls, [['close', 8]]);
+    ui.boundsChanged({ id: 8, width: -1, height: 700 });
+    await ui.windowRemoved(8);
+    assert.deepEqual(calls[1], ['bounds', { width: 870, height: 600 }]);
+    chrome.storage.local.get = async () => ({ uiWindowBounds: { width: 960, height: 0, focused: false } });
+    await ui.openInWindow(index, false);
+    assert.equal(calls.length, 3);
+    assert.equal(calls[2][0], 'window');
+});
+
+test('an overlapping focus event cancels stale popup closure', async () => {
+    const { ui, Configs, chrome } = background();
+    Object.assign(Configs, { webUIOpenStyle: 'window', windowBlurClose: true });
+    const win = { id: 8, type: 'popup', tabs: [{ url: chrome.runtime.getURL('ui/ariang/index.html') }] };
+    chrome.windows.getAll = async () => [win];
+    await ui.restoreWindows();
+    const query = Promise.withResolvers();
+    chrome.windows.getAll = () => query.promise;
+    chrome.windows.remove = async () => assert.fail('the user returned to this popup');
+    const lost = ui.focusChanged(-1);
+    const regained = ui.focusChanged(8);
+    query.resolve([win]);
+    await Promise.all([lost, regained]);
+});
+
+test('a tab in another Firefox store cannot grant site or Alt exceptions', () => {
+    const { capture, Configs } = background();
+    Configs.checkClick = true;
+    Configs.allowedSites = ['allowed.test'];
+    capture.tabs.update({ id: 7, url: 'https://allowed.test/', cookieStoreId: 'firefox-container-1' });
+    const item = { url: 'https://cdn.test/file', filename: 'file.zip', state: 'in_progress',
+        fileSize: 1, cookieStoreId: 'firefox-container-2' };
+    assert.equal(capture.shouldCapture(item), false);
+    capture.recordClick(7, true);
+    assert.equal(capture.shouldCapture({ ...item, fileSize: 20 * 1024 * 1024 }), true);
+    item.cookieStoreId = 'firefox-container-1';
+    assert.equal(capture.shouldCapture(item), false);
+    assert.equal(capture.shouldCapture(item), true);
+});

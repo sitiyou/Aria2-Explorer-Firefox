@@ -346,5 +346,53 @@
    },
    "configImportExportDes": {
       "message": "拡張機能の設定をバックアップ・復元"
+   },
+   "settingsTitle": {
+      "message": "設定"
+   },
+   "rpcServers": {
+      "message": "RPC サーバー"
+   },
+   "addServer": {
+      "message": "サーバーを追加"
+   },
+   "removeServer": {
+      "message": "削除"
+   },
+   "urlPatterns": {
+      "message": "URL パターン（カンマ区切り）"
+   },
+   "filters": {
+      "message": "フィルター"
+   },
+   "appearance": {
+      "message": "外観"
+   },
+   "shortcuts": {
+      "message": "ショートカット"
+   },
+   "backup": {
+      "message": "バックアップと同期"
+   },
+   "unsaved": {
+      "message": "未保存の変更"
+   },
+   "saved": {
+      "message": "保存しました"
+   },
+   "invalidRule": {
+      "message": "無効なルール"
+   },
+   "windowBlurClose": {
+      "message": "フォーカスが外れたら AriaNg ウィンドウを閉じる"
+   },
+   "unassigned": {
+      "message": "未割り当て"
+   },
+   "manageShortcuts": {
+      "message": "ショートカットを管理"
+   },
+   "taskRpcError": {
+      "message": "タスクを開けません。Aria2 Explorer の設定で RPC サーバーの登録漏れや重複を確認してください。"
    }
 }

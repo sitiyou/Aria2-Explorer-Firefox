@@ -4,10 +4,12 @@ import { UIController } from './options/UIController.js';
 import { exportFile, restore, snapshot, upgradeStorage } from './options/ConfigTransfer.js';
 import { reportError } from './logger.js';
 
+const byId = id => document.getElementById(id);
+
 function notify(target, message, success) {
-    const style = success ? 'alert-success' : 'alert-danger';
-    $(target).addClass(style).text(message);
-    setTimeout(() => $(target).removeClass(style).text(''), success ? 2000 : 5000);
+    const output = document.querySelector(target);
+    output.className = success ? 'success' : 'error';
+    output.textContent = message;
 }
 
 function transfer(target, successKey, failureKey, operation) {
@@ -25,7 +27,7 @@ function transfer(target, successKey, failureKey, operation) {
 }
 
 async function init() {
-    $('form').on('submit reset', event => event.preventDefault());
+    byId('settings').onsubmit = event => event.preventDefault();
     if (location.search.endsWith('upgrade-storage')) await upgradeStorage();
     const config = new ConfigService();
     await config.ready;
@@ -34,14 +36,25 @@ async function init() {
     config.subscribe(changes => ui.render(changes));
     ui.render();
 
-    $('#save').on('click', async () => {
+    byId('save').disabled = false;
+    byId('settings').onsubmit = async event => {
+        event.preventDefault();
+        byId('save').disabled = true;
         try {
-            await saveSettings(config, ui.collect());
+            const data = ui.collect();
+            const submitted = ui.snapshot();
+            await saveSettings(config, data);
+            if (submitted === ui.snapshot()) {
+                ui.render();
+                ui.status(chrome.i18n.getMessage('saved'), 'success');
+            }
         } catch (error) {
-            alert(error.message);
+            ui.status(error instanceof SyntaxError ? chrome.i18n.getMessage('invalidRule') : error.message, 'error');
+        } finally {
+            byId('save').disabled = false;
         }
-    });
-    $('#reset').on('click', async () => {
+    };
+    byId('reset').onclick = async () => {
         if (!confirm(chrome.i18n.getMessage('ClearSettingsDes'))) return;
         try {
             await config.reset();
@@ -50,16 +63,19 @@ async function init() {
         } catch (error) {
             alert(error.message);
         }
-    });
+    };
 
-    $('#upload').on('click', transfer('#sync-result', 'uploadConfigSucceed', 'uploadConfigFailed',
-        () => chrome.storage.sync.set(snapshot(config))));
-    $('#download').on('click', transfer('#sync-result', 'downloadConfigSucceed', 'downloadConfigFailed',
-        async () => restore(config, await chrome.storage.sync.get(), false)));
-    $('#exportConfig').on('click', transfer('#import-export-result', 'exportConfigSuccess', 'exportFailedStr',
-        () => exportFile(config)));
-    $('#importConfig').on('click', () => document.getElementById('configFileInput').click());
-    $('#configFileInput').on('change', transfer('#import-export-result', 'importConfigSuccess', 'importConfigFailed',
+    byId('upload').onclick = transfer('#sync-result', 'uploadConfigSucceed', 'uploadConfigFailed',
+        () => chrome.storage.sync.set(snapshot(config)));
+    byId('download').onclick = transfer('#sync-result', 'downloadConfigSucceed', 'downloadConfigFailed', async () => {
+        if (ui.dirty && !confirm(chrome.i18n.getMessage('importConfigConfirm'))) return false;
+        await restore(config, await chrome.storage.sync.get(), false);
+        ui.render();
+    });
+    byId('exportConfig').onclick = transfer('#import-export-result', 'exportConfigSuccess', 'exportFailedStr',
+        () => exportFile(config));
+    byId('importConfig').onclick = () => byId('configFileInput').click();
+    byId('configFileInput').onchange = transfer('#import-export-result', 'importConfigSuccess', 'importConfigFailed',
         async event => {
             const file = event.target.files[0];
             if (!file) return false;
@@ -68,7 +84,7 @@ async function init() {
             if (!confirm(chrome.i18n.getMessage('importConfigConfirm'))) return false;
             await restore(config, data, true);
             ui.render();
-        }));
+        });
 
     const shortcuts = { s: 'save', r: 'reset', u: 'upload', j: 'download', e: 'exportConfig', i: 'importConfig' };
     window.onkeyup = event => {

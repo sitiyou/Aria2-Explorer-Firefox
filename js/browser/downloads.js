@@ -170,6 +170,8 @@ export default class DownloadCapture {
             ...item,
             filename,
             fileSize: fileSize >= 0 ? fileSize : 0,
+            tabId: item.tabId ?? request?.tabId,
+            sourceUrl: request?.originUrl,
             requestReferrer: request?.referrer ?? '',
             requestHeaders: request?.headers,
             mime: item.mime || request?.mime,

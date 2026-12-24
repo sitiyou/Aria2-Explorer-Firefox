@@ -346,5 +346,53 @@
    },
    "configImportExportDes": {
       "message": "Sauvegarder et restaurer les paramètres d'extension"
+   },
+   "settingsTitle": {
+      "message": "Paramètres"
+   },
+   "rpcServers": {
+      "message": "Serveurs RPC"
+   },
+   "addServer": {
+      "message": "Ajouter un serveur"
+   },
+   "removeServer": {
+      "message": "Supprimer"
+   },
+   "urlPatterns": {
+      "message": "Motifs URL séparés par des virgules"
+   },
+   "filters": {
+      "message": "Filtres"
+   },
+   "appearance": {
+      "message": "Apparence"
+   },
+   "shortcuts": {
+      "message": "Raccourcis"
+   },
+   "backup": {
+      "message": "Sauvegarde et synchronisation"
+   },
+   "unsaved": {
+      "message": "Modifications non enregistrées"
+   },
+   "saved": {
+      "message": "Enregistré"
+   },
+   "invalidRule": {
+      "message": "Règle non valide"
+   },
+   "windowBlurClose": {
+      "message": "Fermer la fenêtre AriaNg quand elle perd le focus"
+   },
+   "unassigned": {
+      "message": "Non attribué"
+   },
+   "manageShortcuts": {
+      "message": "Gérer les raccourcis"
+   },
+   "taskRpcError": {
+      "message": "Impossible d’ouvrir cette tâche. Vérifiez les serveurs RPC manquants ou en double dans les paramètres d’Aria2 Explorer."
    }
 }

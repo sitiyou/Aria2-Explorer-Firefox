@@ -346,5 +346,53 @@
    },
    "configImportExportDes": {
       "message": "확장 프로그램 설정 백업 및 복원"
+   },
+   "settingsTitle": {
+      "message": "설정"
+   },
+   "rpcServers": {
+      "message": "RPC 서버"
+   },
+   "addServer": {
+      "message": "서버 추가"
+   },
+   "removeServer": {
+      "message": "삭제"
+   },
+   "urlPatterns": {
+      "message": "URL 패턴 (쉼표로 구분)"
+   },
+   "filters": {
+      "message": "필터"
+   },
+   "appearance": {
+      "message": "모양"
+   },
+   "shortcuts": {
+      "message": "단축키"
+   },
+   "backup": {
+      "message": "백업 및 동기화"
+   },
+   "unsaved": {
+      "message": "저장되지 않은 변경 사항"
+   },
+   "saved": {
+      "message": "저장됨"
+   },
+   "invalidRule": {
+      "message": "잘못된 규칙"
+   },
+   "windowBlurClose": {
+      "message": "포커스를 잃으면 AriaNg 창 닫기"
+   },
+   "unassigned": {
+      "message": "지정되지 않음"
+   },
+   "manageShortcuts": {
+      "message": "단축키 관리"
+   },
+   "taskRpcError": {
+      "message": "작업을 열 수 없습니다. Aria2 Explorer 설정에서 RPC 서버가 누락되거나 중복되지 않았는지 확인하세요."
    }
 }

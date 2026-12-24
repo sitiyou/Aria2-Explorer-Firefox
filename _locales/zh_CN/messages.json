@@ -355,5 +355,53 @@
    },
    "configImportExportDes": {
       "message": "备份和恢复扩展设置"
+   },
+   "settingsTitle": {
+      "message": "设置"
+   },
+   "rpcServers": {
+      "message": "RPC 服务器"
+   },
+   "addServer": {
+      "message": "添加服务器"
+   },
+   "removeServer": {
+      "message": "移除"
+   },
+   "urlPatterns": {
+      "message": "URL 规则（英文逗号分隔）"
+   },
+   "filters": {
+      "message": "过滤规则"
+   },
+   "appearance": {
+      "message": "界面外观"
+   },
+   "shortcuts": {
+      "message": "快捷键"
+   },
+   "backup": {
+      "message": "备份与同步"
+   },
+   "unsaved": {
+      "message": "有未保存的更改"
+   },
+   "saved": {
+      "message": "已保存"
+   },
+   "invalidRule": {
+      "message": "规则无效"
+   },
+   "windowBlurClose": {
+      "message": "AriaNg 窗口失去焦点时自动关闭"
+   },
+   "unassigned": {
+      "message": "未分配"
+   },
+   "manageShortcuts": {
+      "message": "管理快捷键"
+   },
+   "taskRpcError": {
+      "message": "无法打开任务。请检查 Aria2 Explorer 设置中的 RPC 服务器是否存在且没有重复。"
    }
 }

@@ -8,6 +8,13 @@ export const NID_TASK_NEW = "NID_TASK_NEW";
 export const NID_TASK_STOPPED = "NID_TASK_STOPPED";
 const NID_CAPTURED_OTHERS = "NID_CAPTURED_OTHERS";
 
+export async function taskNotificationId(rpcUrl, gid) {
+    const endpoint = Utils.parseUrl(rpcUrl).rpcUrl;
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+    const key = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+    return NID_TASK_STOPPED + gid + ':' + key;
+}
+
 export class NotificationManager {
     constructor(config, animation) {
         this.config = config;
@@ -72,12 +79,15 @@ export class NotificationManager {
         }
 
         const [title, message, sign, id] = notificationText[event];
+        const notificationId = gid && event !== 'aria2.onExportError'
+            ? await taskNotificationId(aria2.rpcUrl, gid)
+            : id + (event === 'aria2.onExportError' ? Aria2.RequestId : gid);
         return showNotification({
             title: chrome.i18n.getMessage(title),
             message: chrome.i18n.getMessage(message, aria2.name) + sign,
             contextMessage,
             silent: this.config.keepSilent
-        }, id + (event === 'aria2.onExportError' ? Aria2.RequestId : gid));
+        }, notificationId);
     }
 }
 

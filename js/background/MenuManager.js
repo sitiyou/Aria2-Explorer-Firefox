@@ -1,5 +1,5 @@
 import Utils from '../utils.js';
-import { replaceMenus, updateMenu } from '../browser/contextMenus.js';
+import { isMissingMenu, replaceMenus, updateMenu } from '../browser/contextMenus.js';
 import { exportAllLinks } from '../content/exportAll.js';
 
 const message = key => chrome.i18n.getMessage(key);
@@ -25,8 +25,17 @@ export class MenuManager {
         return this.#enqueue(() => this.#rebuild());
     }
 
+    async #update(updates) {
+        const results = await Promise.allSettled(updates);
+        const failures = results.filter(result => result.status === 'rejected');
+        for (const { reason } of failures) {
+            if (!isMissingMenu(reason)) throw reason;
+        }
+        if (failures.length) await this.#rebuild();
+    }
+
     updateChecks() {
-        return this.#enqueue(() => Promise.all([
+        return this.#enqueue(() => this.#update([
             updateMenu('MENU_CAPTURE_DOWNLOAD', { checked: this.config.integration }),
             updateMenu('MENU_MONITOR_ARIA2', { checked: this.config.monitorAria2 })
         ]));
@@ -91,7 +100,7 @@ export class MenuManager {
         return this.#enqueue(() => {
             if (!force && this.#hostname === this.tabs.hostname) return;
             this.#hostname = this.tabs.hostname;
-            return Promise.all(this.#siteTitles().map(([id, title]) => updateMenu(id, { title })));
+            return this.#update(this.#siteTitles().map(([id, title]) => updateMenu(id, { title })));
         });
     }
 

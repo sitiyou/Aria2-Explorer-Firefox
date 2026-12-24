@@ -46,30 +46,42 @@ function getMagnetUrl(event) {
     return null;
 }
 
-document.addEventListener('click', (event) => {
-    if (configs.checkClick) {
-        chrome.runtime.sendMessage({
-            type: "CLICK_EVENT",
-            data: { altKeyPressed: event.altKey }
-        }).catch(() => { });
-    }
+let previousAlt = false;
+let released = false;
 
-    const magnetUrl = getMagnetUrl(event);
-    if (magnetUrl && configs.integration && configs.captureMagnet) {
-        if (configs.checkClick && event.altKey) {
-            // Bypass capture when Alt key is pressed
-            return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
+function syncAlt(pressed) {
+    if (!pressed && !previousAlt) return;
+    previousAlt = pressed;
+    released = false;
+    chrome.runtime.sendMessage({
+        type: 'CLICK_EVENT', data: { altKeyPressed: pressed }
+    }).catch(() => console.error('Could not update Alt click state'));
+}
 
-        chrome.runtime.sendMessage({
-            type: "DOWNLOAD",
-            data: {
-                url: magnetUrl,
-                filename: '',
-                referrer: window.location.href
-            }
-        }).catch(() => { });
+window.addEventListener('keyup', event => {
+    if (previousAlt && event.key === 'Alt') released = true;
+}, true);
+
+window.addEventListener('blur', () => {
+    if (released) syncAlt(false);
+});
+
+document.addEventListener('click', event => {
+    if (!configs.integration) return;
+    const magnetUrl = configs.captureMagnet && getMagnetUrl(event);
+    if (!magnetUrl) {
+        if (configs.checkClick) syncAlt(event.altKey);
+        return;
     }
+    syncAlt(false);
+    if (configs.checkClick && event.altKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+
+    chrome.runtime.sendMessage({
+        type: 'DOWNLOAD',
+        data: { url: magnetUrl, filename: '', referrer: window.location.href }
+    }).then(response => {
+        if (!response?.success) console.error('Magnet download failed');
+    }, () => console.error('Could not send magnet download'));
 }, true);

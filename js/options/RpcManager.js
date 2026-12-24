@@ -1,120 +1,113 @@
 import Utils from '../utils.js';
 
-const Mark = chrome.i18n.getMessage("Mark");
-const NameStr = chrome.i18n.getMessage("Name");
-const SecretKeyStr = chrome.i18n.getMessage("SecretKey");
-const DownloadLocationStr = chrome.i18n.getMessage("DownloadLocation");
-const MarkAsSecureTip = chrome.i18n.getMessage("MarkAsSecureTip");
-const MarkAsInsecureTip = chrome.i18n.getMessage("MarkAsInsecureTip");
+const message = key => chrome.i18n.getMessage(key);
 
-const addBtnOrPattern = (i) => {
-    return i == 0 ? `<button class="btn btn-primary" id="add-rpc" type="button"><i class="fa-solid fa-circle-plus"></i> RPC Server</button>` :
-        `<input id="pattern-${i}" type="text" class="form-control col-sm-3 pattern" placeholder="URL Pattern(s) splitted by ,">`;
-};
-const rpcInputGroup = (i) => {
-    return `<div class="form-group row rpcGroup">` +
-        `<label class="col-form-label col-sm-2 text-info">` + (i == 0 ? `<i class="fa-solid fa-server"></i> Aria2-RPC-Server` : '') + `</label>` +
-        `<div id="rpcItem-${i}" class="input-group col-sm-10">` +
-        `<input id="name-${i}" type="text" class="form-control col-sm-1 name" placeholder="${NameStr} ∗" required>` +
-        `<input id="secretKey-${i}" type="password" class="form-control col-sm-2 secretKey" placeholder="${SecretKeyStr}">` +
-        `<input id="rpcUrl-${i}" type="url" class="form-control col-sm-4 rpcUrl" placeholder="RPC URL ∗" required>` +
-        `<div id="markRpc-${i}" class="input-group-append tool-tip" tooltip-content="">
-            <button id="markButton-${i}" class="btn btn-success" type="button">
-                <i class="fa-solid fa-pencil"></i> ${Mark}
-            </button>
-         </div>` +
-        `<input id="location-${i}" type="text" class="form-control col-sm-2 location" placeholder="${DownloadLocationStr}">` + addBtnOrPattern(i) +
-        `</div>` +
-        `</div>`;
-};
-const validate = (event) => {
-    const validator = { "url": Utils.validateRpcUrl, "text": Utils.validateFilePath };
-    const input = event.target;
-    input.classList.remove("is-invalid", "is-valid", "is-warning");
-    input.parentElement.classList.remove('tool-tip');
-    input.parentElement.removeAttribute("tooltip-content");
-    let result = validator[input.type](input.value);
-    if (result == "VALID" || result === true) {
-        input.classList.add("is-valid");
-    } else if (input.value && (result == "INVALID" || result === false)) {
-        input.classList.add("is-invalid");
-    } else if (result == "WARNING") {
-        input.classList.add("is-valid", "is-warning");
-        input.parentElement.classList.add("tool-tip");
-        let tooltip = chrome.i18n.getMessage("RpcUrlTooltipWarnDes");
-        input.parentElement.setAttribute("tooltip-content", tooltip);
-    }
-};
+function field(group, id, label, value, type = 'text') {
+    const wrapper = document.createElement('label');
+    wrapper.textContent = label;
+    const input = document.createElement('input');
+    input.id = id;
+    input.type = type;
+    input.className = id.split('-')[0];
+    input.value = value || '';
+    input.spellcheck = false;
+    wrapper.append(input);
+    group.append(wrapper);
+    return input;
+}
 
 export class RpcManager {
+    #index = 0;
+    #list = document.getElementById('rpcList');
+
     constructor(settings) {
-        this.settings = settings;
-        $('#rpcList').on('click', '#add-rpc', () => {
-            const index = $('.rpcGroup').length;
-            $('#rpcList').append(rpcInputGroup(index));
-        });
-        $('#rpcList').on('input', '.rpcUrl, .location', validate);
-        $('#rpcList').on('click', '[id^=markRpc-]', event => {
-            const index = event.currentTarget.id.split('-')[1];
-            const rpcList = structuredClone(settings.values.rpcList);
-            if (!rpcList[index]) return;
-            rpcList[index].ignoreInsecure = !rpcList[index].ignoreInsecure;
-            settings.set({ rpcList }).catch(error => alert(error.message));
-        });
+        this.config = settings.values;
+        document.getElementById('add-rpc').onclick = () => {
+            this.add().focus();
+            this.changed();
+        };
+    }
+
+    changed() {
+        document.getElementById('monitor-all').hidden = this.#list.childElementCount < 2;
+        this.#list.dispatchEvent(new Event('input', { bubbles: true }));
     }
 
     render() {
-        const { rpcList, askBeforeDownload, askBeforeExport } = this.settings.values;
-        $('#rpcList').empty();
-        $('#monitor-all').toggle(rpcList.length > 1);
-        for (const i in rpcList) {
-            $('#rpcList').append(i == 0 ? rpcInputGroup(i) : rpcInputGroup(i).replaceAll('required', ''));
-            $("#name-" + i).val(rpcList[i].name);
-            let rpc = Utils.parseUrl(rpcList[i].url);
-            $("#secretKey-" + i).val(rpc.secretKey);
-            $("#rpcUrl-" + i).val(rpc.rpcUrl);
-            $("#location-" + i).val(rpcList[i].location || '');
-            if (i > 0)
-                $("#pattern-" + i).val(rpcList[i].pattern || '');
-            if (Utils.validateRpcUrl(rpcList[i].url) == "WARNING") {
-                $(`#markRpc-${i}`).css('display', 'inline-block');
-                if (rpcList[i].ignoreInsecure) {
-                    $(`#markRpc-${i}`).attr('tooltip-content', MarkAsInsecureTip);
-                    $(`#markButton-${i}`).removeClass('btn-warning').addClass('btn-success');
-                } else {
-                    let tooltipRes = '';
-                    if (askBeforeDownload || askBeforeExport) {
-                        tooltipRes = "ManualDownloadCookiesTooltipDes";
-                    } else {
-                        tooltipRes = "AutoDownloadCookiesTooltipDes";
-                    }
-                    let tooltip = chrome.i18n.getMessage(tooltipRes);
-                    $("#rpcItem-" + i).addClass('tool-tip');
-                    $("#rpcItem-" + i).attr("tooltip-content", tooltip);
-                    $("#rpcUrl-" + i).addClass('is-warning');
-                    $(`#markRpc-${i}`).attr('tooltip-content', MarkAsSecureTip);
-                    $(`#markButton-${i}`).removeClass('btn-success').addClass('btn-warning');
-                }
-            }
+        this.#list.replaceChildren();
+        this.#index = 0;
+        for (const server of this.config.rpcList) this.add(server);
+        document.getElementById('monitor-all').hidden = this.#list.childElementCount < 2;
+    }
+
+    add(server = {}) {
+        const index = this.#index++;
+        const group = document.createElement('div');
+        group.id = 'rpcItem-' + index;
+        group.className = 'card fields rpcGroup';
+        const parsed = server.url ? Utils.parseUrl(server.url) : {};
+        const name = field(group, 'name-' + index, message('Name'), server.name);
+        const address = field(group, 'rpcUrl-' + index, 'RPC URL', parsed.rpcUrl, 'url');
+        name.required = address.required = true;
+        const secret = field(group, 'secretKey-' + index, message('SecretKey'), parsed.secretKey, 'password');
+        secret.autocomplete = 'new-password';
+        field(group, 'location-' + index, message('downloadLocation'), server.location);
+        const warning = document.createElement('div');
+        warning.className = 'wide warning';
+        warning.id = 'markRpc-' + index;
+        const mark = document.createElement('button');
+        mark.id = 'markButton-' + index;
+        mark.type = 'button';
+        const help = document.createElement('span');
+        warning.append(help, mark);
+        group.append(warning);
+        const update = trusted => {
+            warning.hidden = Utils.validateRpcUrl(address.value) !== 'WARNING';
+            mark.setAttribute('aria-pressed', String(Boolean(trusted)));
+            mark.textContent = message(trusted ? 'MarkAsInsecureTip' : 'MarkAsSecureTip');
+            const prompt = this.config.askBeforeDownload || this.config.askBeforeExport;
+            help.textContent = message('RpcUrlTooltipWarnDes') + (trusted ? '' : ' ' +
+                message(prompt ? 'ManualDownloadCookiesTooltipDes' : 'AutoDownloadCookiesTooltipDes'));
+        };
+        update(server.ignoreInsecure);
+        address.oninput = secret.oninput = () => update(false);
+        mark.onclick = () => {
+            update(mark.getAttribute('aria-pressed') !== 'true');
+            this.changed();
+        };
+        if (index) {
+            const pattern = field(group, 'pattern-' + index, message('urlPatterns'), server.pattern);
+            pattern.placeholder = '*.zip, *.iso';
+            const remove = document.createElement('button');
+            remove.id = 'removeRpc-' + index;
+            remove.type = 'button';
+            remove.textContent = message('removeServer');
+            remove.onclick = () => {
+                group.remove();
+                this.changed();
+            };
+            group.append(remove);
+        } else {
+            group.dataset.pattern = server.pattern || '';
         }
+        this.#list.append(group);
+        return name;
     }
 
     collect() {
-        const servers = [];
-        for (let i = 0; i < $('.rpcGroup').length; i++) {
-            const name = $('#name-' + i).val().trim();
-            const address = $('#rpcUrl-' + i).val().trim();
-            if (i && !name && !address) continue;
-            const url = Utils.combineUrl($('#secretKey-' + i).val(), address);
+        return Array.from(this.#list.children, group => {
+            const value = key => group.querySelector('.' + key).value;
+            const address = value('rpcUrl').trim();
             const server = {
-                name, url,
-                location: Utils.formatFilepath($('#location-' + i).val().trim()),
-                pattern: $('#pattern-' + i).val()?.trim() || ''
+                name: value('name').trim(),
+                url: Utils.combineUrl(value('secretKey'), address),
+                location: Utils.formatFilepath(value('location').trim()),
+                pattern: group.dataset.pattern ?? value('pattern').trim()
             };
-            const saved = this.settings.values.rpcList[i];
-            if (saved?.url === url && saved.ignoreInsecure) server.ignoreInsecure = true;
-            servers.push(server);
-        }
-        return servers;
+            if (Utils.validateRpcUrl(address) === 'WARNING' && group.querySelector('[aria-pressed=true]')) {
+                server.ignoreInsecure = true;
+            }
+            return server;
+        });
     }
 }

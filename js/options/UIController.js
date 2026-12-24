@@ -1,83 +1,146 @@
 import Utils from '../utils.js';
 import { RpcManager } from './RpcManager.js';
 
-const SHORTCUTS_PAGE_URL = "chrome://extensions/shortcuts";
+const SHORTCUTS_PAGE_URL = 'chrome://extensions/shortcuts';
+const modes = ['LightMode', 'DarkMode', 'FollowSystem'];
+const byId = id => document.getElementById(id);
+const message = key => chrome.i18n.getMessage(key);
+const dependencies = {
+    askBeforeExport: 'contextMenus', checkClick: 'integration',
+    keepAwake: 'monitorAria2', keepSilent: 'allowNotification', windowBlurClose: 'window'
+};
 
-const ColorModeList = [
-    { name: 'light', icon: 'fa-sun', title: 'LightMode' },
-    { name: 'dark', icon: 'fa-moon', title: 'DarkMode' },
-    { name: 'system', icon: 'fa-circle-half-stroke', title: 'FollowSystem' }
-];
+function highlightSection() {
+    const links = document.querySelectorAll('nav a');
+    let current = links[0];
+    for (const link of links) {
+        if (document.querySelector(link.hash).getBoundingClientRect().top <= 125) current = link;
+        link.removeAttribute('aria-current');
+    }
+    if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1) current = links[links.length - 1];
+    current.setAttribute('aria-current', 'location');
+}
 
-const OptionDeps = {
-    askBeforeExport: 'contextMenus',
-    checkClick: 'integration',
-    keepAwake: 'monitorAria2',
-    keepSilent: 'allowNotification'
+async function showShortcuts() {
+    const commands = await chrome.commands.getAll();
+    byId('commands').replaceChildren(...commands.filter(command => command.name !== '_execute_action').map(command => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const key = document.createElement('kbd');
+        key.textContent = command.shortcut || message('unassigned');
+        row.append(command.description || command.name, key);
+        return row;
+    }));
 }
 
 export class UIController {
+    #baseline;
+    #original;
+
     constructor(settings) {
         this.config = settings.values;
         this.rpc = new RpcManager(settings);
+        document.documentElement.lang = chrome.i18n.getUILanguage();
         Utils.localizeHtmlPage();
-        $('#webStoreUrl').prop('href', Utils.getWebStoreUrl());
-        $('#version').text('v' + chrome.runtime.getManifest().version);
-        $('#shortcuts-setting').on('click', () => openShortcuts().catch(error => alert(error.message)));
-        $('#colorMode').on('click', () => {
-            const colorModeId = (this.config.colorModeId + 1) % ColorModeList.length;
+        byId('webStoreUrl').href = Utils.getWebStoreUrl();
+        byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
+        byId('shortcuts-setting').onclick = () => openShortcuts().catch(error => alert(error.message));
+        byId('colorMode').onclick = () => {
+            const colorModeId = (this.config.colorModeId + 1) % modes.length;
             settings.set({ colorModeId }).catch(error => alert(error.message));
-        });
+        };
         window.matchMedia('(prefers-color-scheme: dark)').onchange = () => this.setColorMode();
-        for (const dependency of Object.values(OptionDeps)) {
-            $('#' + dependency).on('change', () => this.updateDependencies());
-        }
         if (!chrome.power?.requestKeepAwake) {
-            $('label[for=keepAwake]').append($('<small>').addClass('unsupported-capability d-block text-muted')
-                .text(chrome.i18n.getMessage('unsupportedKeepAwake')));
+            const note = document.createElement('small');
+            note.textContent = message('unsupportedKeepAwake');
+            document.querySelector('label[for=keepAwake] span').append(note);
         }
+        byId('settings').oninput = event => {
+            event.target.setCustomValidity?.('');
+            this.updateDependencies();
+            this.status(this.dirty ? message('unsaved') : '', 'pending');
+        };
+        const refresh = () => showShortcuts().catch(error => this.status(error.message, 'error'));
+        refresh();
+        window.addEventListener('focus', refresh);
+        window.addEventListener('scroll', highlightSection);
+    }
+
+    status(text, state) {
+        byId('status').textContent = text;
+        byId('status').className = state;
+    }
+
+    snapshot() {
+        return JSON.stringify(Array.from(document.querySelectorAll('form input, textarea, [aria-pressed]'),
+            el => [el.id, el.value, el.checked, el.getAttribute('aria-pressed')]));
+    }
+
+    get dirty() {
+        return this.#baseline !== this.snapshot();
     }
 
     updateDependencies() {
-        for (const [dependent, dependency] of Object.entries(OptionDeps)) {
-            $('#' + dependent).prop('disabled', !$('#' + dependency).prop('checked'));
+        for (const [key, dependency] of Object.entries(dependencies)) {
+            byId(key).disabled = !byId(dependency).checked;
         }
-        if (!chrome.power?.requestKeepAwake) $('#keepAwake').prop('disabled', true).prop('checked', false);
+        if (!chrome.power?.requestKeepAwake) {
+            byId('keepAwake').disabled = true;
+            byId('keepAwake').checked = false;
+        }
     }
 
     render(changes) {
         this.setColorMode();
-        if (changes && Object.keys(changes).every(key => key === 'colorModeId')) return;
-        for (const checkbox of $('input[type=checkbox]')) checkbox.checked = this.config[checkbox.id];
-        for (const textarea of $('textarea')) textarea.value = this.config[textarea.id].join('\n');
-        $('#fileSize').val(this.config.fileSize);
-        $('#' + this.config.webUIOpenStyle).prop('checked', true);
-        $('#' + this.config.iconOffStyle).prop('checked', true);
+        if (changes && (this.dirty || Object.keys(changes).every(key => key === 'colorModeId'))) return;
+        for (const box of document.querySelectorAll('input[type=checkbox]')) box.checked = this.config[box.id];
+        for (const area of document.querySelectorAll('textarea')) {
+            area.value = this.config[area.id].join('\n');
+            area.setCustomValidity('');
+        }
+        byId('fileSize').value = this.config.fileSize;
+        byId(this.config.webUIOpenStyle).checked = true;
+        byId(this.config.iconOffStyle).checked = true;
         this.updateDependencies();
         this.rpc.render();
+        this.#baseline = this.snapshot();
+        this.#original = structuredClone(this.config);
+        this.status('', '');
+        highlightSection();
     }
 
     collect() {
+        for (const field of document.querySelectorAll('#allowedSites, #blockedSites, .pattern')) {
+            try {
+                for (const rule of field.value.split(field.matches('.pattern') ? ',' : '\n')) Utils.compileRule(rule);
+            } catch (error) {
+                field.setCustomValidity(message('invalidRule'));
+                field.reportValidity();
+                throw error;
+            }
+        }
         const data = {
-            fileSize: $('#fileSize').val(),
-            webUIOpenStyle: $('[name=webUIOpenStyle]:checked').val(),
-            iconOffStyle: $('[name=iconOffStyle]:checked').val(),
+            fileSize: byId('fileSize').value,
+            webUIOpenStyle: document.querySelector('[name=webUIOpenStyle]:checked').value,
+            iconOffStyle: document.querySelector('[name=iconOffStyle]:checked').value,
             rpcList: this.rpc.collect()
         };
-        for (const checkbox of $('input[type=checkbox]')) data[checkbox.id] = checkbox.checked;
-        for (const textarea of $('textarea')) {
-            data[textarea.id] = [...new Set(textarea.value.trim().split('\n').filter(Boolean))];
+        for (const box of document.querySelectorAll('input[type=checkbox]')) data[box.id] = box.checked;
+        for (const area of document.querySelectorAll('textarea')) {
+            data[area.id] = [...new Set(area.value.split('\n').map(line => line.trim()).filter(Boolean))];
+        }
+        for (const key of Object.keys(data)) {
+            const initial = JSON.stringify(this.#original[key]);
+            if (initial !== JSON.stringify(this.config[key]) && initial === JSON.stringify(data[key])) delete data[key];
         }
         return data;
     }
 
     setColorMode() {
-        const mode = ColorModeList[this.config.colorModeId];
-        const dark = mode.name === 'dark' ||
-            (mode.name === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        $('html').toggleClass('dark-mode', dark);
-        $('#colorMode .fa').removeClass('fa-moon fa-sun fa-circle-half-stroke')
-            .addClass(mode.icon).attr('title', chrome.i18n.getMessage(mode.title));
+        const mode = this.config.colorModeId;
+        const dark = mode === 1 || (mode === 2 && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark-mode', dark);
+        byId('colorMode').querySelector('span').textContent = message(modes[mode]);
     }
 }
 

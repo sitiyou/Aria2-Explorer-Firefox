@@ -42,7 +42,7 @@ async function start(t, firefox) {
         runtime: { id: 'self', onInstalled: event(), onMessageExternal: event(), onMessage: event() },
         commands: { onCommand: event() },
         tabs: { query: () => tab.promise, onActivated: event(), onUpdated: event() },
-        windows: { onRemoved: event(), onFocusChanged: event() },
+        windows: { getAll: async () => [], onRemoved: event(), onFocusChanged: event() },
         notifications: { onClicked: event() },
         i18n: { getMessage: key => key },
         action: { onClicked: event(), setIcon: action, setTitle: action, setBadgeText: action, setPopup: action },
@@ -207,4 +207,98 @@ test('a stale monitor poll cannot change capture state after shutdown', async t 
     await settle();
     assert.equal(closed.mock.callCount(), 1);
     assert.equal(capture.setAvailable.mock.calls.at(-1).arguments[0], true);
+});
+
+test('external downloads require a permitted sender, and invalid rules cannot be saved', async t => {
+    const { storage, calls, tab } = await start(t, true);
+    storage.resolve({ allowExternalRequest: true, blockedSites: ['*'], allowedSites: ['approved'] });
+    tab.resolve([]);
+    await settle();
+    chrome.runtime.onMessageExternal.emit({ ...item, byExtensionId: 'approved' }, { id: 'blocked' });
+    chrome.runtime.onMessageExternal.emit(item, {});
+    chrome.runtime.onMessageExternal.emit(item, { id: 'approved' });
+    await settle();
+    assert.deepEqual(calls, [['dispatch', item]]);
+    const { ConfigService } = await import('../js/services/ConfigService.js');
+    const config = new ConfigService();
+    await config.ready;
+    await assert.rejects(config.set({ blockedSites: ['['] }), SyntaxError);
+    await assert.rejects(config.set({ rpcList: [{ ...config.values.rpcList[0], pattern: 'ok,(' }] }), SyntaxError);
+    assert.equal(calls.length, 1);
+});
+
+test('missing context menus are rebuilt once and other API errors are surfaced', async t => {
+    const { storage, tab, menus, change } = await start(t, true);
+    storage.resolve({});
+    tab.resolve([]);
+    await settle();
+    const count = menus.size;
+    const original = chrome.contextMenus;
+    const fail = (message, done) => {
+        chrome.runtime.lastError = { message };
+        done();
+        delete chrome.runtime.lastError;
+    };
+    chrome.contextMenus = {
+        ...original,
+        remove(id, done) {
+            if (menus.has(id)) return original.remove(id, done);
+            fail('Cannot find menu item with id ' + id, done);
+        },
+        update(id, props, done) {
+            if (menus.has(id)) return original.update(id, props, done);
+            fail('Could not find any menu item with id ' + id, done);
+        }
+    };
+    const create = t.mock.method(chrome.contextMenus, 'create');
+    menus.clear();
+    change({ integration: false });
+    await settle();
+    assert.equal(create.mock.callCount(), count);
+    assert.equal(menus.get('MENU_CAPTURE_DOWNLOAD').checked, false);
+    chrome.contextMenus.update = (id, props, done) => fail('Permission denied', done);
+    const error = t.mock.method(console, 'error', () => {});
+    change({ integration: true });
+    await settle();
+    assert.equal(error.mock.callCount(), 1);
+    assert.equal(create.mock.callCount(), count);
+});
+
+test('ordinary clicks stay local, Alt expires on blur after release and magnets retain their bypass', async t => {
+    t.after(() => {
+        delete globalThis.document;
+        delete globalThis.window;
+        delete globalThis.Node;
+    });
+    const handlers = {};
+    const calls = [];
+    globalThis.document = globalThis.window = {
+        addEventListener(name, listener) { handlers[name] = listener; },
+        location: { href: 'https://example.org/' }
+    };
+    globalThis.Node = { ELEMENT_NODE: 1 };
+    globalThis.chrome = {
+        storage: {
+            local: { get: async () => ({ checkClick: true, integration: true, captureMagnet: true }) },
+            onChanged: event()
+        },
+        runtime: { sendMessage: async message => { calls.push(message); return { success: true }; } }
+    };
+    await import('../js/content/clickChecker.js');
+    const ordinary = { altKey: false };
+    handlers.click(ordinary);
+    handlers.click(ordinary);
+    assert.equal(calls.length, 0);
+    handlers.click({ altKey: true });
+    handlers.blur();
+    assert.equal(calls.length, 1);
+    handlers.keyup({ key: 'Alt' });
+    handlers.blur();
+    handlers.click(ordinary);
+    assert.deepEqual(calls.map(message => message.data.altKeyPressed), [true, false]);
+    const magnet = { composedPath: () => [{ nodeType: 1, href: 'magnet:?xt=urn:btih:example' }] };
+    handlers.click({ ...magnet, altKey: true });
+    assert.equal(calls.length, 2);
+    handlers.click({ ...magnet, preventDefault() {}, stopPropagation() {} });
+    assert.equal(calls.at(-1).type, 'DOWNLOAD');
 });

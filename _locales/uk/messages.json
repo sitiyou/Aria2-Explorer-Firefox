@@ -346,5 +346,53 @@
    },
    "importConfigConfirm": {
       "message": "Підтвердити імпорт конфігурації? Це перезапише всі поточні налаштування."
+   },
+   "settingsTitle": {
+      "message": "Налаштування"
+   },
+   "rpcServers": {
+      "message": "Сервери RPC"
+   },
+   "addServer": {
+      "message": "Додати сервер"
+   },
+   "removeServer": {
+      "message": "Видалити"
+   },
+   "urlPatterns": {
+      "message": "Шаблони URL через кому"
+   },
+   "filters": {
+      "message": "Фільтри"
+   },
+   "appearance": {
+      "message": "Вигляд"
+   },
+   "shortcuts": {
+      "message": "Сполучення клавіш"
+   },
+   "backup": {
+      "message": "Копіювання та синхронізація"
+   },
+   "unsaved": {
+      "message": "Незбережені зміни"
+   },
+   "saved": {
+      "message": "Збережено"
+   },
+   "invalidRule": {
+      "message": "Хибне правило"
+   },
+   "windowBlurClose": {
+      "message": "Закривати вікно AriaNg у разі втрати фокуса"
+   },
+   "unassigned": {
+      "message": "Не призначено"
+   },
+   "manageShortcuts": {
+      "message": "Налаштувати сполучення клавіш"
+   },
+   "taskRpcError": {
+      "message": "Не вдається відкрити завдання. Перевірте, чи немає пропущених або дубльованих серверів RPC у налаштуваннях Aria2 Explorer."
    }
 }

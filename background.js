@@ -44,7 +44,8 @@ function reconcile(changes) {
     Promise.all(tasks).catch(error => reportError('Applying browser settings failed', error));
 }
 
-const ready = Promise.all([settings.ready, tabs.refresh()]).then(() => {
+const restored = ui.restoreWindows().catch(error => reportError('Restoring UI windows failed', error));
+const ready = Promise.all([settings.ready, tabs.refresh(), restored]).then(() => {
     settings.subscribe(reconcile);
     reconcile();
     events.initialized();

@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    angular.module('ariaNg').factory('ariaNgSettingService', ['$window', '$location', '$filter', 'ariaNgConstants', 'ariaNgDefaultOptions', 'ariaNgLanguages', 'ariaNgCommonService', 'ariaNgLogService', 'ariaNgStorageService', function ($window, $location, $filter, ariaNgConstants, ariaNgDefaultOptions, ariaNgLanguages, ariaNgCommonService, ariaNgLogService, ariaNgStorageService) {
+    angular.module('ariaNg').factory('ariaNgSettingService', ['$window', '$location', '$filter', 'ariaNgConstants', 'ariaNgDefaultOptions', 'ariaNgLanguages', 'ariaNgCommonService', 'ariaNgLogService', 'ariaNgStorageService', 'ariaNgTask', function ($window, $location, $filter, ariaNgConstants, ariaNgDefaultOptions, ariaNgLanguages, ariaNgCommonService, ariaNgLogService, ariaNgStorageService, ariaNgTask) {
         var browserFeatures = (function () {
             var supportLocalStroage = ariaNgStorageService.isLocalStorageSupported();
             var supportCookies = ariaNgStorageService.isCookiesSupported();
@@ -144,11 +144,16 @@
         };
 
         var setOptions = function (options) {
+            if (ariaNgTask.options) {
+                ariaNgTask.options = angular.copy(options);
+                return true;
+            }
+
             return ariaNgStorageService.set(ariaNgConstants.optionStorageKey, options);
         };
 
         var getOptions = function () {
-            var options = ariaNgStorageService.get(ariaNgConstants.optionStorageKey);
+            var options = ariaNgTask.options ? angular.copy(ariaNgTask.options) : ariaNgStorageService.get(ariaNgConstants.optionStorageKey);
 
             if (options && !ariaNgLanguages[options.language]) {
                 options.language = getLanguageNameFromAliasOrDefaultLanguage(options.language);
@@ -222,6 +227,14 @@
                 settingHistory: angular.copy(setting.settingHistory || {})
             };
         };
+
+        if (ariaNgTask.options && ariaNgTask.server !== ariaNgTask.options) {
+            var options = ariaNgTask.options;
+            var primary = cloneRpcSetting(options);
+            primary.rpcId = ariaNgTask.server.rpcId;
+            options.extendRpcServers[options.extendRpcServers.indexOf(ariaNgTask.server)] = primary;
+            angular.extend(options, cloneRpcSetting(ariaNgTask.server));
+        }
 
         var createNewRpcSetting = function () {
             var setting = cloneRpcSetting(ariaNgDefaultOptions);

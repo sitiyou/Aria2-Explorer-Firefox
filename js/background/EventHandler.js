@@ -1,3 +1,4 @@
+import Utils from '../utils.js';
 import { reportError } from '../logger.js';
 
 export class EventHandler {
@@ -26,6 +27,7 @@ export class EventHandler {
         if (chrome.windows.onBoundsChanged) listen('windows.onBoundsChanged', chrome.windows.onBoundsChanged, win => ui.boundsChanged(win));
         listen('windows.onRemoved', chrome.windows.onRemoved, id => ui.windowRemoved(id));
         listen('windows.onFocusChanged', chrome.windows.onFocusChanged, async id => {
+            await ui.focusChanged(id);
             if (id === chrome.windows.WINDOW_ID_NONE) return;
             await tabs.refresh(id);
             await menus.updateSites();
@@ -43,12 +45,13 @@ export class EventHandler {
             await ui.resetSidebar(id);
         });
 
-        listen('runtime.onMessageExternal', chrome.runtime.onMessageExternal, item => {
-            if (settings.values.allowExternalRequest) return this.downloads.download(item);
+        listen('runtime.onMessageExternal', chrome.runtime.onMessageExternal, (item, sender) => {
+            if (!settings.values.allowExternalRequest || !sender?.id) return;
+            if (Utils.siteDecision(settings.values, sender.id) !== 'block') return this.downloads.download(item);
         });
         chrome.runtime.onMessage.addListener((message, sender, respond) => {
             if (message?.type === 'CLICK_EVENT') {
-                capture.altKeyPressed = message.data.altKeyPressed;
+                capture.recordClick(sender.tab?.id, message.data?.altKeyPressed);
                 return false;
             }
             if (!['DOWNLOAD', 'EXPORT_ALL', 'DOWNLOAD_VIA_BROWSER', 'QUERY_WINDOW_STATE'].includes(message?.type)) {

@@ -355,5 +355,53 @@
    },
    "configImportExportDes": {
       "message": "Backup and restore extension settings"
+   },
+   "settingsTitle": {
+      "message": "Settings"
+   },
+   "rpcServers": {
+      "message": "RPC servers"
+   },
+   "addServer": {
+      "message": "Add server"
+   },
+   "removeServer": {
+      "message": "Remove"
+   },
+   "urlPatterns": {
+      "message": "URL patterns (comma-separated)"
+   },
+   "filters": {
+      "message": "Filters"
+   },
+   "appearance": {
+      "message": "Appearance"
+   },
+   "shortcuts": {
+      "message": "Shortcuts"
+   },
+   "backup": {
+      "message": "Backup & sync"
+   },
+   "unsaved": {
+      "message": "Unsaved changes"
+   },
+   "saved": {
+      "message": "Saved"
+   },
+   "invalidRule": {
+      "message": "Invalid rule"
+   },
+   "windowBlurClose": {
+      "message": "Close the AriaNg window when it loses focus"
+   },
+   "unassigned": {
+      "message": "Not assigned"
+   },
+   "manageShortcuts": {
+      "message": "Manage shortcuts"
+   },
+   "taskRpcError": {
+      "message": "Cannot open this task. Check for missing or duplicate RPC servers in Aria2 Explorer settings."
    }
 }

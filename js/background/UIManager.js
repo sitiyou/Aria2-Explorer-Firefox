@@ -7,8 +7,8 @@ import { NID_TASK_STOPPED } from './NotificationManager.js';
 const popupPage = 'ui/popup.html';
 
 export class UIManager {
-    #windowId;
-    #bounds;
+    #windows = new Map();
+    #focusRevision = 0;
 
     constructor(config, tabs) {
         this.config = config;
@@ -28,6 +28,11 @@ export class UIManager {
     async launchUI(info) {
         const incognito = info?.incognito ?? chrome.extension.inIncognitoContext;
         const index = chrome.runtime.getURL(indexPage);
+        if (typeof info === 'string' && info.startsWith(NID_TASK_STOPPED) && info.includes(':')) {
+            const [gid, server] = info.slice(NID_TASK_STOPPED.length).split(':');
+            if (!/^[a-f0-9]{1,16}$/i.test(gid) || !/^[a-f0-9]{64}$/.test(server)) throw new Error('Invalid task notification');
+            return createUITab(index + '?rpc=' + server + '#!/task/detail/' + gid, incognito);
+        }
         const style = this.config.webUIOpenStyle;
         const tabId = info?.filename !== undefined ? info.tabId : info?.id;
         const windowId = info?.windowId ?? this.tabs.windowId;
@@ -48,7 +53,8 @@ export class UIManager {
             return;
         }
         const tabs = await chrome.tabs.query({ url: index });
-        const tab = tabs.find(tab => !Utils.isFirefox || tab.incognito === incognito);
+        const tab = tabs.find(tab => (!Utils.isFirefox || tab.incognito === incognito) &&
+            (url === index || isIdlePage(tab.url)));
         if (tab) {
             await chrome.windows.update(tab.windowId, { focused: true });
             const props = { active: true };
@@ -59,33 +65,71 @@ export class UIManager {
         return createUITab(url, incognito);
     }
 
+    async restoreWindows() {
+        const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['popup'] });
+        for (const win of windows) {
+            if (isUIWindow(win)) this.#windows.set(win.id, validBounds(win));
+        }
+    }
+
+    async focusChanged(id) {
+        const revision = ++this.#focusRevision;
+        if (!this.#windows.size || !this.config.windowBlurClose || this.config.webUIOpenStyle !== 'window') return;
+        const windows = await chrome.windows.getAll({ populate: true, windowTypes: ['popup'] });
+        for (const win of windows) {
+            if (revision !== this.#focusRevision || !this.config.windowBlurClose) return;
+            if (win.id === id || win.focused || !this.#windows.has(win.id)) continue;
+            if (isUIWindow(win) && isIdlePage(win.tabs[0].url)) await chrome.windows.remove(win.id);
+        }
+    }
+
     async openInWindow(url, incognito) {
         const { uiWindowBounds } = await chrome.storage.local.get('uiWindowBounds');
         const props = { url, type: 'popup', focused: true, width: 1024, height: 600 };
         if (Utils.isFirefox) props.incognito = incognito;
         const win = await chrome.windows.create(props);
-        this.#windowId = win.id;
-        this.#bounds = null;
-        if (uiWindowBounds) {
+        this.#windows.set(win.id, validBounds(win));
+        const bounds = validBounds(uiWindowBounds);
+        if (bounds) {
             try {
-                await chrome.windows.update(win.id, uiWindowBounds);
+                const updated = await chrome.windows.update(win.id, bounds);
+                if (this.#windows.has(win.id)) this.#windows.set(win.id, validBounds(updated) || bounds);
             } catch (error) {
                 reportError('UI window bounds could not be restored', error);
             }
         }
     }
 
-    boundsChanged({ id, left, top, width, height }) {
-        if (id === this.#windowId) this.#bounds = { left, top, width, height };
+    boundsChanged(win) {
+        const bounds = validBounds(win);
+        if (bounds && this.#windows.has(win.id)) this.#windows.set(win.id, bounds);
     }
 
     windowRemoved(id) {
-        if (id !== this.#windowId) return;
-        this.#windowId = null;
-        const uiWindowBounds = this.#bounds;
-        this.#bounds = null;
+        const uiWindowBounds = this.#windows.get(id);
+        this.#windows.delete(id);
         if (uiWindowBounds) return chrome.storage.local.set({ uiWindowBounds });
     }
+}
+
+function isUIWindow(win) {
+    return win.type === 'popup' && win.tabs?.length === 1 &&
+        (Utils.isFirefox || win.incognito === chrome.extension.inIncognitoContext) &&
+        win.tabs[0].url?.split('#')[0] === chrome.runtime.getURL(indexPage);
+}
+
+function isIdlePage(url) {
+    return url && /^(?:#!\/(?:downloading|waiting|stopped|status))?$/.test(new URL(url).hash);
+}
+
+function validBounds(win) {
+    if (!win || win.state && win.state !== 'normal') return;
+    const { left, top, width, height } = win;
+    if (!Number.isInteger(width) || width < 320 || width > 16384 ||
+        !Number.isInteger(height) || height < 240 || height > 16384) return;
+    if (left == null && top == null) return { width, height };
+    if (![left, top].every(value => Number.isInteger(value) && Math.abs(value) <= 32768)) return;
+    return { left, top, width, height };
 }
 
 async function buildUrl(index, info) {

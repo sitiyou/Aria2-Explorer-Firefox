@@ -4,7 +4,7 @@ import { IconManager } from '../IconUtils/IconManager.js';
 import { reportError } from '../logger.js';
 
 export class CaptureManager {
-    altKeyPressed = false;
+    #altClicks = new Map();
     #listeningAllowed = true;
     #initialized = false;
 
@@ -45,22 +45,31 @@ export class CaptureManager {
         else this.events.removeListener();
     }
 
+    recordClick(tabId, pressed) {
+        if (tabId == null) return;
+        const now = Date.now();
+        for (const [id, until] of this.#altClicks) {
+            if (until <= now) this.#altClicks.delete(id);
+        }
+        if (pressed) this.#altClicks.set(tabId, now + 8000);
+        else this.#altClicks.delete(tabId);
+    }
+
     shouldCapture(item) {
         const config = this.config;
-        if (item.byExtensionId === chrome.runtime.id) return false;
-        if (item.byExtensionId && !config.allowedSites.includes(item.byExtensionId) &&
-            (config.blockedSites.includes('*') || config.blockedSites.includes(item.byExtensionId))) return false;
+        if (item.byExtensionId === chrome.runtime.id || item.error ||
+            item.state !== 'in_progress' || !/^(https?|s?ftp):/i.test(item.url)) return false;
+        const sameContext = ['incognito', 'cookieStoreId'].every(key =>
+            item[key] == null || this.tabs[key] == null || item[key] === this.tabs[key]);
+        const tabId = item.tabId ?? (sameContext ? this.tabs.tabId : undefined);
+        const until = this.#altClicks.get(tabId);
+        if (this.#altClicks.delete(tabId) && config.checkClick && until > Date.now()) return false;
 
-        if (this.altKeyPressed) {
-            this.altKeyPressed = false;
-            return false;
-        }
-        if (item.error || item.state !== 'in_progress' || !/^(https?|s?ftp):/i.test(item.url)) return false;
-
-        const hosts = [this.tabs.url, item.referrer || item.url].map(url => new URL(url).hostname);
-        const matchesSite = rule => hosts.some(host => Utils.matchRule(host, rule));
-        if (config.allowedSites.some(matchesSite)) return true;
-        if (config.blockedSites.some(matchesSite)) return false;
+        const activePage = sameContext && tabId === this.tabs.tabId && this.tabs.url;
+        const hosts = [activePage, item.sourceUrl, item.referrer, item.requestReferrer, item.url]
+            .filter(Boolean).map(url => new URL(url).hostname);
+        const decision = Utils.siteDecision(config, item.byExtensionId, hosts);
+        if (decision !== 'none') return decision === 'allow';
         const matchesExt = ext => ext === '*' || item.filename.endsWith(ext);
         if (config.allowedExts.some(matchesExt)) return true;
         if (config.blockedExts.some(matchesExt)) return false;
@@ -75,9 +84,9 @@ export class CaptureManager {
         if (item.finalUrl && item.finalUrl !== 'about:blank') item.url = item.finalUrl;
         if (!this.shouldCapture(item)) return;
 
-        await chrome.downloads.cancel(item.id);
         if (item.referrer === 'about:blank') item.referrer = '';
         const server = this.downloads.getRpcServer(item.url + item.filename);
+        await chrome.downloads.cancel(item.id);
         let successful = await this.downloads.download(item, server);
         if (!successful && Utils.isLocalhost(server.url)) {
             successful = await this.downloads.download({ ...item, type: 'DOWNLOAD_VIA_BROWSER' });
@@ -90,6 +99,7 @@ export class CaptureManager {
         const id = 'ALT_CLICK_CHECKER';
         const scripts = await chrome.scripting.getRegisteredContentScripts({ ids: [id] });
         const { integration, checkClick, captureMagnet } = this.config;
+        if (!integration || !checkClick) this.#altClicks.clear();
         const needed = (integration && checkClick) || captureMagnet;
         if (needed && !scripts.length) {
             await chrome.scripting.registerContentScripts([{

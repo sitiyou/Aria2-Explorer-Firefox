@@ -346,5 +346,53 @@
    },
    "importConfigConfirm": {
       "message": "Potvrdit import konfigurace? Tím se přepíší všechna aktuální nastavení."
+   },
+   "settingsTitle": {
+      "message": "Nastavení"
+   },
+   "rpcServers": {
+      "message": "Servery RPC"
+   },
+   "addServer": {
+      "message": "Přidat server"
+   },
+   "removeServer": {
+      "message": "Odebrat"
+   },
+   "urlPatterns": {
+      "message": "Vzory URL oddělené čárkami"
+   },
+   "filters": {
+      "message": "Filtry"
+   },
+   "appearance": {
+      "message": "Vzhled"
+   },
+   "shortcuts": {
+      "message": "Zkratky"
+   },
+   "backup": {
+      "message": "Záloha a synchronizace"
+   },
+   "unsaved": {
+      "message": "Neuložené změny"
+   },
+   "saved": {
+      "message": "Uloženo"
+   },
+   "invalidRule": {
+      "message": "Neplatné pravidlo"
+   },
+   "windowBlurClose": {
+      "message": "Zavřít okno AriaNg při ztrátě zaměření"
+   },
+   "unassigned": {
+      "message": "Nepřiřazeno"
+   },
+   "manageShortcuts": {
+      "message": "Spravovat zkratky"
+   },
+   "taskRpcError": {
+      "message": "Úlohu nelze otevřít. Zkontrolujte, zda v nastavení Aria2 Explorer nechybí server RPC nebo není uveden vícekrát."
    }
 }

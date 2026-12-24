@@ -346,5 +346,53 @@
    },
    "configImportExportDes": {
       "message": "Резервное копирование и восстановление настроек расширения"
+   },
+   "settingsTitle": {
+      "message": "Настройки"
+   },
+   "rpcServers": {
+      "message": "Серверы RPC"
+   },
+   "addServer": {
+      "message": "Добавить сервер"
+   },
+   "removeServer": {
+      "message": "Удалить"
+   },
+   "urlPatterns": {
+      "message": "Шаблоны URL через запятую"
+   },
+   "filters": {
+      "message": "Фильтры"
+   },
+   "appearance": {
+      "message": "Оформление"
+   },
+   "shortcuts": {
+      "message": "Сочетания клавиш"
+   },
+   "backup": {
+      "message": "Копирование и синхронизация"
+   },
+   "unsaved": {
+      "message": "Несохранённые изменения"
+   },
+   "saved": {
+      "message": "Сохранено"
+   },
+   "invalidRule": {
+      "message": "Неверное правило"
+   },
+   "windowBlurClose": {
+      "message": "Закрывать окно AriaNg при потере фокуса"
+   },
+   "unassigned": {
+      "message": "Не назначено"
+   },
+   "manageShortcuts": {
+      "message": "Настроить сочетания клавиш"
+   },
+   "taskRpcError": {
+      "message": "Не удаётся открыть задачу. Проверьте, не пропущены ли и не дублируются ли серверы RPC в настройках Aria2 Explorer."
    }
 }

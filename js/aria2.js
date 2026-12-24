@@ -11,8 +11,7 @@ class Aria2 {
     #messageHandlers;
     #pendingRequests;
     #socket;
-    #online;
-    #supportsWebSocket;
+    #retrySocketAt = 0;
 
     /**
      * @param {object} Aria2 
@@ -26,8 +25,6 @@ class Aria2 {
         this.#messageHandlers = new Set();
         this.#pendingRequests = new Map(); // Used to manage pending RPC requests
         this.#socket = null;
-        this.#online = false;
-        this.#supportsWebSocket = true;
     }
 
     get sid() {
@@ -46,10 +43,12 @@ class Aria2 {
      * @throws {Error} If rpcUrl is invalid
      */
     setRemote(name = "Aria2", rpcUrl, secretKey = '') {
-        if (rpcUrl === this.rpcUrl && secretKey === this.secretKey)
+        if (rpcUrl === this.rpcUrl && secretKey === this.secretKey) {
+            this.name = name;
             return this;
+        }
         if (Utils.validateRpcUrl(rpcUrl) === 'INVALID') {
-            throw new Error(`Invalid RPC URL for ${name}: ${rpcUrl}`);
+            throw new TypeError('Invalid RPC URL');
         }
         this.closeSocket();
         this.#isLocalhost = Utils.isLocalhost(rpcUrl);
@@ -61,58 +60,44 @@ class Aria2 {
      * Open the WebSocket connection and register global event listeners.
      */
     openSocket() {
-        if (!this.#supportsWebSocket) return;
+        if (Date.now() < this.#retrySocketAt) return;
+        const url = this.rpcUrl.replace(/^http/, "ws");
+        if (this.#socket?.url === url && this.#socket.readyState <= WebSocket.OPEN) return this.#socket;
+        if (this.#socket) this.closeSocket();
 
-        let url = this.rpcUrl;
-        url = url.replace(/^http/, "ws");
-        if (this.#socket && this.#socket.url === url && this.#socket.readyState <= WebSocket.OPEN)
-            return this.#socket;
-
-        try {
-            this.#socket = new WebSocket(url);
-
-            this.#socket.addEventListener('open', (event) => {
-                this.#online = true;
-            });
-
-            // Register a global message event listener to handle all RPC responses and subscription messages.
-            this.#socket.addEventListener('message', this.#onMessage.bind(this));
-
-            // Error event: notify all pending requests about the error.
-            this.#socket.addEventListener('error', (event) => {
-                this.#pendingRequests.forEach(({ reject }) => {
-                    reject(new Error("WebSocket encountered an error"));
-                });
-                this.#pendingRequests.clear();
-                if (this.#online) {
-                    this.#supportsWebSocket = false
-                    console.warn(`Failed to connect to ${this.name} via WebSocket. Task notification will not be received.`);
-                }
-            });
-
-            // Close event: also notify all pending requests.
-            this.#socket.addEventListener('close', (event) => {
-                this.#pendingRequests.forEach(({ reject }) => {
-                    reject(new Error("WebSocket closed"));
-                });
-                this.#pendingRequests.clear();
-                this.#socket = null;
-            });
-        } catch (error) {
-            reportError('Opening WebSocket failed', error);
-        }
-        return this.#socket;
+        const socket = new WebSocket(url);
+        this.#socket = socket;
+        socket.addEventListener('message', event => {
+            if (this.#socket === socket) this.#onMessage(event);
+        });
+        socket.addEventListener('error', () => {
+            if (this.#socket !== socket) return;
+            const error = new Error('WebSocket connection failed');
+            this.#socket = null;
+            this.#rejectPending(error);
+            socket.close();
+            this.#retrySocketAt = Date.now() + (this.isLocalhost ? 15000 : 30000);
+            reportError('WebSocket unavailable for task notifications', error);
+        });
+        socket.addEventListener('close', () => {
+            if (this.#socket !== socket) return;
+            this.#socket = null;
+            this.#rejectPending(new Error('WebSocket closed'));
+        });
+        return socket;
     }
 
-    /**
-     * Close the WebSocket connection.
-     */
+    #rejectPending(error) {
+        for (const { reject } of this.#pendingRequests.values()) reject(error);
+        this.#pendingRequests.clear();
+    }
+
     closeSocket() {
-        if (this.#socket) {
-            this.#socket.close();
-            this.#socket = null;
-        }
-        this.#supportsWebSocket = true;
+        const socket = this.#socket;
+        this.#socket = null;
+        this.#retrySocketAt = 0;
+        this.#rejectPending(new Error('WebSocket closed'));
+        socket?.close();
     }
 
     /**
@@ -178,23 +163,17 @@ class Aria2 {
     async #doRPC(request) {
         // Prefer using WebSocket if it is open.
         if (this.#socket && this.#socket.readyState === WebSocket.OPEN) {
-            return new Promise((resolve, reject) => {
-                // Add the request to the pending queue.
-                this.#pendingRequests.set(request.id, { resolve, reject });
-                try {
+            let timer;
+            try {
+                return await new Promise((resolve, reject) => {
+                    this.#pendingRequests.set(request.id, { resolve, reject });
+                    timer = setTimeout(() => reject(new Error("RPC request timeout")), SOCKET_TIMEOUT);
                     this.#socket.send(request.payload);
-                } catch (error) {
-                    this.#pendingRequests.delete(request.id);
-                    return reject(error);
-                }
-                // Set a timeout (e.g., 8 seconds) for the RPC request.
-                setTimeout(() => {
-                    if (this.#pendingRequests.has(request.id)) {
-                        this.#pendingRequests.delete(request.id);
-                        reject(new Error("RPC request timeout"));
-                    }
-                }, SOCKET_TIMEOUT);
-            });
+                });
+            } finally {
+                clearTimeout(timer);
+                this.#pendingRequests.delete(request.id);
+            }
         } else { // Use HTTP fetch as a fallback.
             let url = request.url;
             url = url.replace(/^ws/, "http");
@@ -213,18 +192,9 @@ class Aria2 {
                     },
                     signal
                 });
-                this.#online = true;
-                clearTimeout(timeoutId);
                 return await response.json();
-            } catch (error) {
+            } finally {
                 clearTimeout(timeoutId);
-                if (error.name === 'AbortError') {
-                    console.error(`Abort Request to ${this.name}: net::ERR_CONNECTION_TIMED_OUT`);
-                }
-                // Fetching error usually means aria2 is offline.
-                this.#online = false;
-                this.#supportsWebSocket = true;
-                return Promise.reject(error);
             }
         }
     }

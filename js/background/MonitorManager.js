@@ -3,8 +3,8 @@ import Aria2 from '../aria2.js';
 import { reportError } from '../logger.js';
 
 export class MonitorManager {
-    #servers = [];
-    #timer;
+    #nodes = [];
+    #renderTimer;
 
     constructor(config, capture, notifications, animation) {
         this.config = config;
@@ -14,12 +14,14 @@ export class MonitorManager {
     }
 
     sync() {
-        clearTimeout(this.#timer);
-        for (const server of this.#servers) {
+        clearTimeout(this.#renderTimer);
+        this.#renderTimer = null;
+        for (const { server, timer } of this.#nodes) {
+            clearTimeout(timer);
             server.unRegMessageHandler(this.notifications.notifyTaskStatus);
             server.closeSocket();
         }
-        this.#servers = [];
+        this.#nodes = [];
         this.capture.setAvailable(true);
         chrome.power?.releaseKeepAwake();
         if (!this.config.monitorAria2) {
@@ -30,52 +32,65 @@ export class MonitorManager {
         for (const { url, name } of this.config.monitorAll ? servers : servers.slice(0, 1)) {
             const server = new Aria2({ ...Utils.parseUrl(url), name });
             server.regMessageHandler(this.notifications.notifyTaskStatus);
-            this.#servers.push(server);
+            this.#nodes.push({ server, retryDelay: 0 });
         }
-        this.#poll(this.#servers);
+        for (const node of this.#nodes) this.#poll(node);
     }
 
-    async #poll(servers) {
-        let delay = 3000;
+    async #poll(node) {
+        const { server } = node;
         try {
-            const stats = await Promise.allSettled(servers.map(async server => {
-                server.openSocket();
-                const response = await server.getGlobalStat();
-                if (response.error) throw response.error;
-                return response.result;
-            }));
-            if (servers !== this.#servers) return;
-            this.capture.setAvailable(stats[0].status === 'fulfilled');
-            if (await this.#display(stats)) delay = 1000;
+            server.openSocket();
+            const response = await server.getGlobalStat();
+            if (response.error) throw response.error;
+            if (!response.result) throw new Error('Invalid RPC response');
+            node.result = response.result;
+            node.error = null;
+            node.retryDelay = 0;
         } catch (error) {
-            reportError('Monitor update failed', error);
-        } finally {
-            if (servers === this.#servers) this.#timer = setTimeout(() => this.#poll(servers), delay);
+            if (!this.#nodes.includes(node)) return;
+            server.closeSocket();
+            node.result = null;
+            node.error = error;
+            const limit = server.isLocalhost ? 15000 : 30000;
+            node.retryDelay = Math.min(node.retryDelay * 2 || 3000, limit);
+        }
+        if (!this.#nodes.includes(node)) return;
+        const delay = node.retryDelay || (Number(node.result.numActive) > 0 ? 1000 : 3000);
+        node.timer = setTimeout(() => this.#poll(node), delay);
+        if (node === this.#nodes[0]) this.capture.setAvailable(!!node.result);
+        if (this.#renderTimer == null) {
+            this.#renderTimer = setTimeout(() => {
+                this.#renderTimer = null;
+                this.#display().catch(error => reportError('Monitor update failed', error));
+            }, 30);
         }
     }
 
-    async #display(stats) {
+    async #display() {
+        const stats = this.#nodes;
+        if (!stats.some(node => node.result) && stats.some(node => node.result === undefined)) return;
         let connected = 0, localConnected = 0;
         let active = 0, stopped = 0, waiting = 0, uploadSpeed = 0, downloadSpeed = 0;
         for (const [i, stat] of stats.entries()) {
-            if (stat.status !== 'fulfilled') continue;
+            if (!stat.result) continue;
             connected++;
-            if (this.#servers[i].isLocalhost) localConnected++;
-            const result = stat.value;
-            active += Number(result.numActive);
-            stopped += Number(result.numStopped);
-            waiting += Number(result.numWaiting);
-            uploadSpeed += Number(result.uploadSpeed);
-            downloadSpeed += Number(result.downloadSpeed);
+            if (stat.server.isLocalhost) localConnected++;
+            const result = stat.result;
+            active += Number(result.numActive) || 0;
+            stopped += Number(result.numStopped) || 0;
+            waiting += Number(result.numWaiting) || 0;
+            uploadSpeed += Number(result.uploadSpeed) || 0;
+            downloadSpeed += Number(result.downloadSpeed) || 0;
             const percent = Number(result.percentActive);
-            if (i === 0 && percent) this.animation.start('Progress', percent / 100);
+            if (i === 0 && active && percent > 0 && percent <= 100) this.animation.start('Progress', percent / 100);
         }
         if (active && this.config.keepAwake && localConnected) chrome.power?.requestKeepAwake('system');
         else chrome.power?.releaseKeepAwake();
         if (!active && waiting) this.animation.start('Pause');
 
-        const disconnected = stats.length - connected;
-        const errorMessage = /unauthorized/i.test(stats[0].reason?.message)
+        const disconnected = stats.filter(node => node.result === null).length;
+        const errorMessage = /unauthorized/i.test(stats[0].error?.message)
             ? 'Secret key is incorrect' : 'Aria2 server is unreachable';
         let bgColor = 'green', textColor = 'white', text = '', title = '';
         let connectedStr = chrome.i18n.getMessage("connected");
@@ -85,7 +100,7 @@ export class MonitorManager {
             if (!this.config.badgeText) {
                 text = '';
             } else if (active > 0) {
-                bgColor = (this.config.monitorAll && connected < this.#servers.length) ? '#0077cc' : 'green';
+                bgColor = (this.config.monitorAll && connected < stats.length) ? '#0077cc' : 'green';
                 text = active.toString();
             } else if (waiting > 0) {
                 bgColor = '#AAA';
@@ -108,7 +123,7 @@ export class MonitorManager {
             if (this.config.monitorAll)
                 title += 'No Aria2 server is reachable.';
             else
-                title += `Failed to connect with ${this.#servers[0].name}. ${errorMessage}.`;
+                title += `Failed to connect with ${stats[0].server.name}. ${errorMessage}.`;
         }
 
         await Promise.all([
@@ -117,6 +132,5 @@ export class MonitorManager {
             chrome.action.setBadgeText({ text }),
             chrome.action.setTitle({ title })
         ]);
-        return active > 0;
     }
 }

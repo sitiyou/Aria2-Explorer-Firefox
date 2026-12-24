@@ -22,6 +22,9 @@ export class TabContext {
 
     update(tab) {
         this.#revision++;
+        this.tabId = tab.id;
+        this.incognito = tab.incognito;
+        this.cookieStoreId = tab.cookieStoreId;
         this.url = tab.url || 'about:blank';
         this.windowId = tab.windowId;
     }

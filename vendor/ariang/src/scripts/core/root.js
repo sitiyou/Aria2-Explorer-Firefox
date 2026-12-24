@@ -516,6 +516,11 @@
         $rootScope.$on('$routeChangeStart', function (event, next, current) {
             var location = $location.path();
 
+            if (new URLSearchParams($window.location.search).has('rpc') && location.indexOf('/task/detail/') !== 0) {
+                $window.location.replace($window.location.pathname + '#!' + $location.url());
+                return;
+            }
+
             setNavbarSelected(location);
             $document.unbind('keypress');
         });

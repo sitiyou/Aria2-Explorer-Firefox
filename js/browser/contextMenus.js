@@ -8,6 +8,10 @@ function call(method, ...args) {
     });
 }
 
+export function isMissingMenu(error) {
+    return /cannot find menu item|could not find any menu item|no menu item with id/i.test(error.message);
+}
+
 export async function replaceMenus(items) {
     const key = chrome.extension.inIncognitoContext ? 'privateMenuRoots' : 'menuRoots';
     const stored = await chrome.storage.session.get(key);
@@ -15,7 +19,7 @@ export async function replaceMenus(items) {
         try {
             await call('remove', id);
         } catch (error) {
-            if (!/cannot find menu item|could not find any menu item/i.test(error.message)) throw error;
+            if (!isMissingMenu(error)) throw error;
         }
     }
     const roots = items.filter(item => !item.parentId).map(item => item.id);

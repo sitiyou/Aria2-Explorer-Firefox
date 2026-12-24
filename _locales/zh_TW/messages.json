@@ -355,5 +355,53 @@
    },
    "importConfigConfirm": {
       "message": "確認匯入設定？這將覆蓋目前所有設定。"
+   },
+   "settingsTitle": {
+      "message": "設定"
+   },
+   "rpcServers": {
+      "message": "RPC 伺服器"
+   },
+   "addServer": {
+      "message": "新增伺服器"
+   },
+   "removeServer": {
+      "message": "移除"
+   },
+   "urlPatterns": {
+      "message": "URL 規則（以英文逗號分隔）"
+   },
+   "filters": {
+      "message": "過濾規則"
+   },
+   "appearance": {
+      "message": "外觀"
+   },
+   "shortcuts": {
+      "message": "快速鍵"
+   },
+   "backup": {
+      "message": "備份與同步"
+   },
+   "unsaved": {
+      "message": "有未儲存的變更"
+   },
+   "saved": {
+      "message": "已儲存"
+   },
+   "invalidRule": {
+      "message": "規則無效"
+   },
+   "windowBlurClose": {
+      "message": "AriaNg 視窗失去焦點時自動關閉"
+   },
+   "unassigned": {
+      "message": "未指定"
+   },
+   "manageShortcuts": {
+      "message": "管理快速鍵"
+   },
+   "taskRpcError": {
+      "message": "無法開啟任務。請檢查 Aria2 Explorer 設定中的 RPC 伺服器是否存在且沒有重複。"
    }
 }

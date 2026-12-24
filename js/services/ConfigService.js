@@ -14,6 +14,13 @@ const validators = {
     ariaNgOptions: value => value && typeof value === 'object' && !Array.isArray(value)
 };
 
+function validateRules(data) {
+    for (const key of ['allowedSites', 'blockedSites']) {
+        data[key]?.forEach(rule => Utils.compileRule(rule));
+    }
+    data.rpcList?.forEach(server => server.pattern.split(',').forEach(rule => Utils.compileRule(rule)));
+}
+
 export function validateSettings(data) {
     const result = {};
     for (const [key, initial] of Object.entries(DefaultConfigs)) {
@@ -75,6 +82,7 @@ export class ConfigService {
 
     async set(data) {
         const updates = validateSettings(data);
+        validateRules(updates);
         await this.ready;
         await chrome.storage.local.set(updates);
         this.#apply(updates);

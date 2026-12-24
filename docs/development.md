@@ -20,8 +20,9 @@ FIREFOX_BIN="$(command -v firefox)" npm run e2e:firefox
 It starts two aria2 servers, saves one and then the other in the options page while
 AriaNg stays open, checks that the open AriaNg follows the change, and opens a task
 detail page. It verifies that new task input survives a second RPC change
-and checks the new task, settings and status pages for script errors. It
-then opens the popup page at the selected task. Set `HEADFUL=1` to show the
+and checks the new task, settings and status pages for script errors.
+It also tests invalid RPC rules, a notification for a second server, removal
+of that server, and the toolbar popup at the selected task. Set `HEADFUL=1` to show the
 browser. Screenshots are written to `tests/e2e/artifacts/`.
 
 The build produces unpacked extensions in `build/chromium/` and `build/firefox/`,
@@ -56,8 +57,9 @@ actions call the sidebar API in the original user gesture.
   The entry point applies settings changes to the affected managers. Menu and
   content script operations run in order, independently of download capture.
 - `js/browser/downloads.js` and `downloadRequest.js` track browser events and
-  request metadata. `CaptureManager` checks the filters and waits for cancellation.
-  `DownloadManager` selects an RPC server and prepares the handoff.
+  request metadata. `CaptureManager` checks the filters and selects the RPC
+  server through `DownloadManager` before awaiting browser cancellation.
+  It dispatches the task only after cancellation succeeds.
 - `UIManager`, `MenuManager`, `NotificationManager` and `MonitorManager` own their
   respective state. Browser-specific cookie, sidebar, menu and notification
   operations live in `js/browser/`.
@@ -70,7 +72,32 @@ The design draws on the module boundaries and startup sequence in
 [upstream v3.0.1](https://github.com/alexhua/Aria2-Explorer/tree/e6e1ba741c065b16511370c18f5a9b142aef1c90).
 The fork keeps its existing browser adapters, settings format and AriaNg build.
 
+### Selected changes from upstream 3.x
+
+- Monitoring and notifications draw on `71bf49f`. Each server polls independently.
+  Failures double the delay from three seconds up to 15 seconds for local
+  servers and 30 seconds for remote servers. A successful poll clears the delay.
+  The primary server controls automatic download capture.
+- Capture rules follow `39f336c` and `0b18c16`. Extension IDs take priority over
+  the source, referring and final hosts. External requests use the browser's
+  sender ID. The Alt bypass expires after eight seconds and applies once.
+  When a browser supplies no download tab ID, the active tab is used only
+  within a matching browsing context.
+- The native options page draws on `d3f83c0` and `ee03172`. It reads browser
+  shortcuts on focus. Saving validates site and RPC rules before writing.
+- Window and menu changes draw on `636f1f3` and `10195ea`. Startup discovers
+  single-tab AriaNg popups. Closing on focus loss is opt-in and restricted
+  to task lists and status pages. Missing menu items trigger one rebuild.
+
 ## AriaNg integration
+
+Task notifications open a separate detail tab. The notification ID contains
+the GID and a SHA-256 digest of the RPC endpoint without credentials.
+Before starting AngularJS, AriaNg matches this digest against the RPC servers
+in `AriaNg.Options`. A missing or ambiguous match displays an error.
+The detail tab uses an in-memory copy of the options. Leaving task details
+returns to the saved default server.
+
 
 When a different page changes the RPC connection, idle task lists and the
 status page reload automatically. New tasks, settings, task details and

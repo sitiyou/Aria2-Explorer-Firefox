@@ -37,8 +37,21 @@ class Utils {
         return ariaNgOptions;
     }
 
+    static compileRule(rule) {
+        return new RegExp('^(?:' + rule.trim().replaceAll('*', '.*') + ')$', 'i');
+    }
+
     static matchRule(value, rule) {
-        return new RegExp('^' + rule.replaceAll('*', '.*') + '$').test(value);
+        return Boolean(value && rule.trim() && this.compileRule(rule).test(value));
+    }
+
+    static siteDecision({ allowedSites, blockedSites }, extensionId, hosts = []) {
+        for (const sources of [[extensionId], hosts]) {
+            const matches = rule => sources.some(source => this.matchRule(source, rule));
+            if (allowedSites.some(matches)) return 'allow';
+            if (blockedSites.some(matches)) return 'block';
+        }
+        return 'none';
     }
 
     static compactRpcList(rpcList) {

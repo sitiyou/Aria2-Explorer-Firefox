@@ -346,5 +346,53 @@
    },
    "configImportExportDes": {
       "message": "Backup e ripristino delle impostazioni dell'estensione"
+   },
+   "settingsTitle": {
+      "message": "Impostazioni"
+   },
+   "rpcServers": {
+      "message": "Server RPC"
+   },
+   "addServer": {
+      "message": "Aggiungi server"
+   },
+   "removeServer": {
+      "message": "Rimuovi"
+   },
+   "urlPatterns": {
+      "message": "Modelli URL separati da virgole"
+   },
+   "filters": {
+      "message": "Filtri"
+   },
+   "appearance": {
+      "message": "Aspetto"
+   },
+   "shortcuts": {
+      "message": "Scorciatoie"
+   },
+   "backup": {
+      "message": "Backup e sincronizzazione"
+   },
+   "unsaved": {
+      "message": "Modifiche non salvate"
+   },
+   "saved": {
+      "message": "Salvato"
+   },
+   "invalidRule": {
+      "message": "Regola non valida"
+   },
+   "windowBlurClose": {
+      "message": "Chiudi la finestra di AriaNg quando perde il focus"
+   },
+   "unassigned": {
+      "message": "Non assegnato"
+   },
+   "manageShortcuts": {
+      "message": "Gestisci scorciatoie"
+   },
+   "taskRpcError": {
+      "message": "Impossibile aprire questa attività. Verifica se ci sono server RPC mancanti o duplicati nelle impostazioni di Aria2 Explorer."
    }
 }

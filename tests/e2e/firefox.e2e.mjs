@@ -160,7 +160,7 @@ async function main() {
     });
     let ariaNg;
     try {
-        await addPausedTask(alpha, 'alpha-only.bin');
+        const alphaGid = await addPausedTask(alpha, 'alpha-only.bin');
         const bravoGid = await addPausedTask(bravo, 'bravo-only.bin');
 
         await browser.installExtension(EXTENSION_DIR);
@@ -207,6 +207,51 @@ async function main() {
         if (await ariaNg.$eval(urls, input => input.value) !== draft) throw new Error('RPC change lost the draft');
         await saveRpcInOptions(options, bravo, 'Bravo');
         console.log('ok   RPC changes preserve new task input and offer a manual reload');
+
+        await options.evaluate(({ port, secret }) => {
+            document.querySelector('#add-rpc').click();
+            document.querySelector('#name-1').value = 'Alpha';
+            document.querySelector('#rpcUrl-1').value = 'http://localhost:' + port + '/jsonrpc';
+            document.querySelector('#secretKey-1').value = secret;
+            const pattern = document.querySelector('#pattern-1');
+            pattern.value = '[';
+            document.querySelector('#save').click();
+            if (!pattern.validity.customError) throw new Error('Invalid rule accepted');
+            pattern.value = '';
+            pattern.dispatchEvent(new Event('input', { bubbles: true }));
+            document.querySelector('#save').click();
+        }, { port: alpha.port, secret: alpha.secret });
+        await poll(options, 'both servers to be saved', () =>
+            document.querySelector('#status.success') && JSON.parse(localStorage.getItem('AriaNg.Options')).extendRpcServers.length === 1);
+        const pages = await browser.pages();
+        await options.evaluate(async ({ port, gid }) => {
+            const { NotificationManager, taskNotificationId } = await import(chrome.runtime.getURL('js/background/NotificationManager.js'));
+            const { UIManager } = await import(chrome.runtime.getURL('js/background/UIManager.js'));
+            const id = await taskNotificationId('http://localhost:' + port + '/jsonrpc', gid);
+            await new NotificationManager().onClick(id, new UIManager({ webUIOpenStyle: 'window' }, {}));
+        }, { port: alpha.port, gid: alphaGid });
+        await poll(options, 'a separate notification tab', async () =>
+            (await chrome.tabs.query({})).some(tab => tab.url.includes('?rpc=')));
+        const detail = (await browser.pages()).find(page => !pages.includes(page));
+        await poll(detail, 'a notification to show the secondary server task', gid =>
+            location.hash === '#!/task/detail/' + gid && document.body.innerText.includes('http://127.0.0.1:9/alpha-only.bin'), alphaGid);
+        if (await ariaNg.$eval(urls, input => input.value) !== draft) throw new Error('Notification lost the draft');
+        if (await options.evaluate(() => JSON.parse(localStorage.getItem('AriaNg.Options')).rpcAlias) !== 'Bravo') {
+            throw new Error('Notification changed the default server');
+        }
+        console.log('ok   notification opens a secondary server task without changing the default or the draft');
+
+        await options.evaluate(() => {
+            document.getElementById('removeRpc-1').click();
+            document.getElementById('save').click();
+        });
+        await poll(options, 'secondary server removal', () =>
+            document.querySelector('#status.success') && !JSON.parse(localStorage.getItem('AriaNg.Options')).extendRpcServers.length);
+        await detail.evaluate(() => location.reload());
+        await poll(detail, 'an explicit error for the removed server', () =>
+            document.body.innerText.includes(chrome.i18n.getMessage('taskRpcError')));
+        await detail.close();
+        console.log('ok   an obsolete notification reports a missing server');
 
         const pageErrors = await ariaNg.evaluate(() => window.e2ePageErrors);
         if (pageErrors.length) throw new Error(`AriaNg reported errors:\n${pageErrors.join('\n')}`);
