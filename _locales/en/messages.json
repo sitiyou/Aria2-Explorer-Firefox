@@ -24,7 +24,7 @@
       "message": "Context Menu"
    },
    "contextmenuDes": {
-      "message": "Export task from context menu"
+      "message": "Show “Export to Aria2” in the context menu"
    },
    "exportAllDes": {
       "message": "Export all links"
@@ -33,34 +33,34 @@
       "message": "No valid download link found."
    },
    "checkAltClickDes": {
-      "message": "Prevent download interception by pressing Alt key"
+      "message": "Hold Alt while clicking to bypass capture"
    },
    "checkAltClickTip": {
       "message": "Prevent download interception when pressing the Alt key and clicking on a link. New setting will take effect after refreshing pages."
    },
    "askBeforeExportDes": {
-      "message": "Ask detail settings before export"
+      "message": "Ask for download options before exporting"
    },
    "downloadCaptureStr": {
       "message": "Download Capture"
    },
    "downloadCaptureDes": {
-      "message": "Enable auto capture when download file size"
+      "message": "Automatically capture files"
    },
    "askBeforeDownloadDes": {
-      "message": "Ask detail settings before auto download"
+      "message": "Ask for download options before starting"
    },
    "allowExternalRequestDes": {
-      "message": "Receive Aria2 download request from other extension"
+      "message": "Accept download requests from other extensions"
    },
    "monitorAria2Str": {
       "message": "Monitor Aria2 Status"
    },
    "monitorAria2Des": {
-      "message": "Monitor Aria2 download status"
+      "message": "Monitor download activity"
    },
    "monitorAllDes": {
-      "message": "Monitor all Aria2 Servers"
+      "message": "Monitor all Aria2 servers"
    },
    "monitorAllTip": {
       "message": "When multiple Aria2 servers are set, monitor all the status of them and display the aggregate results."
@@ -69,7 +69,7 @@
       "message": "Keep system awake when downloading"
    },
    "badgeTextDes": {
-      "message": "Mark tasks amount via icon badge"
+      "message": "Show task count on the toolbar icon"
    },
    "allowNotificationDes": {
       "message": "Task status notifications"
@@ -78,7 +78,7 @@
       "message": "Keep notifications silent"
    },
    "captureMagnetDes": {
-      "message": "Capture magnet link"
+      "message": "Capture magnet links"
    },
    "captureMagnetWarn": {
       "message": "OS level capture, please ensure disabling before uninstall."
@@ -192,10 +192,10 @@
       "message": "Set the file types that you un-want to capture or export, one extension per line, * means all."
    },
    "IconOffStyleStr": {
-      "message": "Capture-off state icon"
+      "message": "Icon when capture is off"
    },
    "WebUIOpenStyleStr": {
-      "message": "AriaNG Open in"
+      "message": "Open AriaNg in"
    },
    "WebUIOpenStyle1": {
       "message": "Popup"
@@ -222,7 +222,7 @@
       "message": "Cloud Sync"
    },
    "configCloudSyncDes": {
-      "message": "Sync AriaNg and extension configs to current logged-in Browser account"
+      "message": "Sync extension and AriaNg settings with your browser account"
    },
    "uploadConfigWarn": {
       "message": "Invalid or empty local config data, still continue?"
@@ -369,7 +369,7 @@
       "message": "Remove"
    },
    "urlPatterns": {
-      "message": "URL patterns (comma-separated)"
+      "message": "URL patterns"
    },
    "filters": {
       "message": "Filters"

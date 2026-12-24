@@ -213,14 +213,20 @@ async function main() {
             document.querySelector('#name-1').value = 'Alpha';
             document.querySelector('#rpcUrl-1').value = 'http://localhost:' + port + '/jsonrpc';
             document.querySelector('#secretKey-1').value = secret;
+            document.querySelector('#pattern-1').value = '[';
+            document.querySelector('a[href="#backup"]').click();
+        }, { port: alpha.port, secret: alpha.secret });
+        await poll(options, 'the backup section', () => !document.querySelector('#backup').hidden);
+        await options.evaluate(() => {
             const pattern = document.querySelector('#pattern-1');
-            pattern.value = '[';
             document.querySelector('#save').click();
-            if (!pattern.validity.customError) throw new Error('Invalid rule accepted');
+            if (!pattern.validity.customError || document.querySelector('#general').hidden) {
+                throw new Error('Save did not reveal the invalid RPC rule');
+            }
             pattern.value = '';
             pattern.dispatchEvent(new Event('input', { bubbles: true }));
             document.querySelector('#save').click();
-        }, { port: alpha.port, secret: alpha.secret });
+        });
         await poll(options, 'both servers to be saved', () =>
             document.querySelector('#status.success') && JSON.parse(localStorage.getItem('AriaNg.Options')).extendRpcServers.length === 1);
         const pages = await browser.pages();

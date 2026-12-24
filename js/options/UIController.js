@@ -10,15 +10,14 @@ const dependencies = {
     keepAwake: 'monitorAria2', keepSilent: 'allowNotification', windowBlurClose: 'window'
 };
 
-function highlightSection() {
-    const links = document.querySelectorAll('nav a');
-    let current = links[0];
+function showSection() {
+    const links = Array.from(document.querySelectorAll('nav a'));
+    const current = links.find(link => link.hash === location.hash) || links[0];
     for (const link of links) {
-        if (document.querySelector(link.hash).getBoundingClientRect().top <= 125) current = link;
-        link.removeAttribute('aria-current');
+        document.querySelector(link.hash).hidden = link !== current;
+        if (link === current) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
     }
-    if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1) current = links[links.length - 1];
-    current.setAttribute('aria-current', 'location');
 }
 
 async function showShortcuts() {
@@ -63,7 +62,18 @@ export class UIController {
         const refresh = () => showShortcuts().catch(error => this.status(error.message, 'error'));
         refresh();
         window.addEventListener('focus', refresh);
-        window.addEventListener('scroll', highlightSection);
+        showSection();
+        window.addEventListener('hashchange', () => {
+            showSection();
+            window.scrollTo(0, 0);
+        });
+        byId('settings').addEventListener('invalid', event => {
+            const section = event.target.closest('form > *');
+            if (section?.hidden) {
+                history.replaceState(null, '', '#' + section.id);
+                showSection();
+            }
+        }, true);
     }
 
     status(text, state) {
@@ -106,7 +116,6 @@ export class UIController {
         this.#baseline = this.snapshot();
         this.#original = structuredClone(this.config);
         this.status('', '');
-        highlightSection();
     }
 
     collect() {

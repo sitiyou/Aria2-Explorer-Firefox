@@ -24,7 +24,7 @@
       "message": "右键菜单"
    },
    "contextmenuDes": {
-      "message": "右键导出下载"
+      "message": "在右键菜单中显示「导出到 Aria2」"
    },
    "exportAllDes": {
       "message": "导出所有链接"
@@ -33,34 +33,34 @@
       "message": "没有找到有效的下载链接。"
    },
    "checkAltClickDes": {
-      "message": "按住Alt键不拦截下载"
+      "message": "按住 Alt 点击时跳过拦截"
    },
    "checkAltClickTip": {
       "message": "按住Alt键点击链接，不拦截下载。更改设置，刷新页面后生效。"
    },
    "askBeforeExportDes": {
-      "message": "导出前询问详细参数设置"
+      "message": "导出前确认下载参数"
    },
    "downloadCaptureStr": {
       "message": "下载拦截"
    },
    "downloadCaptureDes": {
-      "message": "自动拦截下载任务到Aria2，当文件大小"
+      "message": "自动拦截下载"
    },
    "askBeforeDownloadDes": {
-      "message": "自动下载前询问参数设置"
+      "message": "下载前确认参数"
    },
    "allowExternalRequestDes": {
-      "message": "接受来自其他扩展的Aria2下载请求"
+      "message": "接受其他扩展的下载请求"
    },
    "monitorAria2Str": {
-      "message": "监测Aria2状态"
+      "message": "监测 Aria2 状态"
    },
    "monitorAria2Des": {
-      "message": "监测Aria2下载状态"
+      "message": "监测下载状态"
    },
    "monitorAllDes": {
-      "message": "监测所有Aria2"
+      "message": "监测所有 Aria2 服务器"
    },
    "monitorAllTip": {
       "message": "当设置了多个Aria2时，监测所有Aria2状态，并聚合显示监测结果。"
@@ -69,7 +69,7 @@
       "message": "下载时保持系统唤醒"
    },
    "badgeTextDes": {
-      "message": "图标标记任务数量"
+      "message": "在工具栏图标上显示任务数"
    },
    "allowNotificationDes": {
       "message": "任务状态通知"
@@ -192,10 +192,10 @@
       "message": "设置不需要拦截或导出的文件类型，\n每行一个扩展名，* 代表所有。"
    },
    "IconOffStyleStr": {
-      "message": "拦截关闭状态图标"
+      "message": "关闭拦截时的图标"
    },
    "WebUIOpenStyleStr": {
-      "message": "AriaNG打开方式"
+      "message": "AriaNg 打开方式"
    },
    "WebUIOpenStyle1": {
       "message": "弹窗"
@@ -222,7 +222,7 @@
       "message": "配置云端同步"
    },
    "configCloudSyncDes": {
-      "message": "同步AriaNG和扩展配置到当前浏览器登陆的账号"
+      "message": "将扩展和 AriaNg 设置同步到浏览器账号"
    },
    "uploadConfigWarn": {
       "message": "本地配置为空或无效，仍然继续？"
@@ -369,7 +369,7 @@
       "message": "移除"
    },
    "urlPatterns": {
-      "message": "URL 规则（英文逗号分隔）"
+      "message": "URL 规则"
    },
    "filters": {
       "message": "过滤规则"

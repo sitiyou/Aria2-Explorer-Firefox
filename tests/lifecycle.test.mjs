@@ -53,6 +53,13 @@ async function start(t, firefox) {
                 menus.set(item.id, item);
                 queueMicrotask(done);
             },
+            removeAll(done) {
+                assert.ok(firefox);
+                queueMicrotask(() => {
+                    menus.clear();
+                    done();
+                });
+            },
             remove(id, done) {
                 assert.ok(menus.delete(id));
                 for (const item of menus.values()) if (item.parentId === id) menus.delete(item.id);
@@ -301,4 +308,39 @@ test('ordinary clicks stay local, Alt expires on blur after release and magnets 
     assert.equal(calls.length, 2);
     handlers.click({ ...magnet, preventDefault() {}, stopPropagation() {} });
     assert.equal(calls.at(-1).type, 'DOWNLOAD');
+});
+
+test('Firefox replaces persisted menus after a restart with empty session storage', async t => {
+    const { storage, tab, menus } = await start(t, true);
+    menus.set('MENU_CAPTURE_DOWNLOAD', { checked: false });
+    menus.set('MENU_SEPARATOR', { type: 'separator' });
+    menus.set('MENU_EXPORT_TO-2', { title: 'Removed server' });
+    storage.resolve({ integration: true });
+    tab.resolve([]);
+    await settle();
+    assert.equal(menus.get('MENU_CAPTURE_DOWNLOAD').checked, true);
+    assert.equal(menus.has('MENU_SEPARATOR'), false);
+    assert.equal(menus.has('MENU_EXPORT_TO-2'), false);
+    assert.equal(menus.has('MENU_OPTIONS'), true);
+    assert.equal(menus.has('MENU_RPC_LIST-0'), true);
+});
+
+test('the Firefox toolbar menu opens settings within the six-item limit and keeps the RPC picker', async t => {
+    for (const firefox of [true, false]) {
+        const { storage, tab, menus } = await start(t, firefox);
+        chrome.runtime.openOptionsPage = t.mock.fn(async () => {});
+        storage.resolve({ contextMenus: false });
+        tab.resolve([]);
+        await settle();
+        const roots = [...menus.values()].filter(item => item.contexts.includes('action') && !item.parentId);
+        assert.equal(roots.length, 6);
+        assert.equal(roots.some(item => item.id === 'MENU_RPC_LIST'), true);
+        assert.equal(roots.some(item => item.id === 'MENU_OPTIONS'), firefox);
+        assert.equal(menus.has('MENU_SEPARATOR'), !firefox);
+        if (firefox) {
+            chrome.contextMenus.onClicked.emit({ menuItemId: 'MENU_OPTIONS' });
+            await settle();
+            assert.equal(chrome.runtime.openOptionsPage.mock.callCount(), 1);
+        }
+    }
 });

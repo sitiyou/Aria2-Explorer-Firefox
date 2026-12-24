@@ -47,13 +47,14 @@ export class MenuManager {
         const action = (id, title, props = {}) => items.push({ id, title, contexts: ['action'], ...props });
         action('MENU_CAPTURE_DOWNLOAD', '📥 ' + message('downloadCaptureStr'), { type: 'checkbox', checked: config.integration });
         action('MENU_MONITOR_ARIA2', '🩺 ' + message('monitorAria2Str'), { type: 'checkbox', checked: config.monitorAria2 });
-        items.push({ id: 'MENU_SEPARATOR', type: 'separator', contexts: ['action'] });
+        if (!Utils.isFirefox) items.push({ id: 'MENU_SEPARATOR', type: 'separator', contexts: ['action'] });
         const primary = Utils.compactRpcList(config.rpcList)[0];
         if (Utils.getPlatform() === 'Windows' && Utils.isLocalhost(primary.url)) {
             action('MENU_START_ARIA2', '⚡️ ' + message('startAria2Str'));
         } else {
             action('MENU_OPEN_WEB_UI', '🪟 ' + message('openWebUIStr'));
         }
+        if (Utils.isFirefox) action('MENU_OPTIONS', '⚙️ Aria2 Explorer ' + message('settingsTitle'));
         action('MENU_WEBSITE_FILTER', '🔛 ' + message('websiteFilterStr'));
         this.#hostname = this.tabs.hostname;
         for (const [id, title] of this.#siteTitles()) {
@@ -115,6 +116,8 @@ export class MenuManager {
     onClick(info, tab) {
         const id = info.menuItemId;
         switch (id) {
+            case 'MENU_OPTIONS':
+                return chrome.runtime.openOptionsPage();
             case 'MENU_OPEN_WEB_UI':
                 return this.ui.launchUI(tab);
             case 'MENU_START_ARIA2':
