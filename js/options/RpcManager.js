@@ -97,14 +97,21 @@ export class RpcManager {
     collect() {
         return Array.from(this.#list.children, group => {
             const value = key => group.querySelector('.' + key).value;
-            const address = value('rpcUrl').trim();
+            const input = group.querySelector('.rpcUrl');
+            const address = input.value.trim();
+            const validity = Utils.validateRpcUrl(address);
+            if (validity === 'INVALID') {
+                input.setCustomValidity('Invalid RPC URL');
+                input.reportValidity();
+                throw new TypeError('Invalid RPC URL');
+            }
             const server = {
                 name: value('name').trim(),
                 url: Utils.combineUrl(value('secretKey'), address),
                 location: Utils.formatFilepath(value('location').trim()),
                 pattern: group.dataset.pattern ?? value('pattern').trim()
             };
-            if (Utils.validateRpcUrl(address) === 'WARNING' && group.querySelector('[aria-pressed=true]')) {
+            if (validity === 'WARNING' && group.querySelector('[aria-pressed=true]')) {
                 server.ignoreInsecure = true;
             }
             return server;

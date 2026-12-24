@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import Utils from '../js/utils.js';
 import { showNotification } from '../js/browser/notifications.js';
 import { ConfigService, validateSettings } from '../js/services/ConfigService.js';
-import { watchRpcChanges, saveSettings, AriaNgOptionsKey } from '../js/services/RpcSyncService.js';
+import Aria2Options from '../js/aria2Options.js';
+import { watchRpcChanges, saveSettings, syncDefaultRpc, AriaNgOptionsKey } from '../js/services/RpcSyncService.js';
 import { DefaultConfigs } from '../js/config.js';
 import { restore, snapshot } from '../js/options/ConfigTransfer.js';
 
@@ -159,4 +160,62 @@ test('failed import leaves both settings and AriaNg preferences untouched', asyn
     await assert.rejects(restore(config, { integration: false, ariaNgOptions: { language: 'ja_JP' } }, true), /write failed/);
     assert.equal(config.values.integration, true);
     assert.equal(local.get(AriaNgOptionsKey), '{"language":"en"}');
+});
+
+test('default switches keep per-endpoint headers, options and history isolated', async () => {
+    const { config, local } = storage();
+    const first = { name: 'First', url: 'https://example.test/rpc', pattern: '' };
+    const second = { name: 'Second', url: 'http://example.test/rpc', pattern: '' };
+    await saveSettings(config, { rpcList: [first, second] });
+    const read = () => JSON.parse(local.get(AriaNgOptionsKey));
+    const original = read();
+    const preferences = name => ({
+        rpcOptions: { dir: '/' + name }, rpcRequestHeaders: 'X-Test: ' + name,
+        settingHistory: { dir: [name] }, httpMethod: name === 'First' ? 'GET' : 'POST'
+    });
+    Object.assign(original, preferences('First'));
+    Object.assign(original.extendRpcServers[0], preferences('Second'));
+    local.set(AriaNgOptionsKey, JSON.stringify(original));
+    for (const pattern of ['*', '']) {
+        const rpcList = [first, { ...second, pattern }];
+        await config.set({ rpcList });
+        syncDefaultRpc(config.values.rpcList);
+        const current = read();
+        assert.equal(current.rpcAlias, pattern ? 'Second' : 'First');
+        for (const server of [current, ...current.extendRpcServers]) {
+            for (const [key, expected] of Object.entries(preferences(server.rpcAlias))) {
+                assert.deepEqual(server[key], expected);
+            }
+        }
+    }
+    await saveSettings(config, { rpcList: [{ ...first, url: 'https://new.test/rpc' }] });
+    assert.equal(read().rpcRequestHeaders, '');
+    assert.deepEqual(read().rpcOptions, {});
+    assert.deepEqual(read().settingHistory, {});
+});
+
+test('malformed RPC credentials are rejected before storage and Unicode secrets round-trip', async () => {
+    const { config, local, writes } = storage();
+    const bad = { name: 'Bad', url: 'http://token:%@localhost:1234/rpc', pattern: '' };
+    await assert.rejects(saveSettings(config, { rpcList: [bad] }), /Invalid RPC URL/);
+    await assert.rejects(restore(config, { rpcList: [bad] }, true), /Invalid setting/);
+    assert.equal(local.size, 0);
+    assert.equal(writes.length, 0);
+    const secret = '中文é%';
+    const url = Utils.combineUrl(secret, 'http://localhost:1234/rpc');
+    await saveSettings(config, { rpcList: [{ ...bad, url }] });
+    assert.equal(Buffer.from(JSON.parse(local.get(AriaNgOptionsKey)).secret, 'base64').toString(), secret);
+    assert.equal(Utils.parseUrl(config.values.rpcList[0].url).secretKey, secret);
+});
+
+test('file restore supplies captured task options only to the matching RPC', async () => {
+    const { config, writes } = storage();
+    await config.ready;
+    const data = snapshot(config);
+    data.ariaNgOptions.rpcOptions = { split: '7' };
+    await restore(config, data, true);
+    chrome.storage.local.get = async () => structuredClone(writes.at(-1));
+    assert.deepEqual(await Aria2Options.getUriTaskOptions('http://localhost:6800/jsonrpc'), { split: '7' });
+    assert.deepEqual(await Aria2Options.getUriTaskOptions('https://localhost:6800/jsonrpc'), {});
+    assert.deepEqual(snapshot(config).ariaNgOptions.rpcOptions, { split: '7' });
 });

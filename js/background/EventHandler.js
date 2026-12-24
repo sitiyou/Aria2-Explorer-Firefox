@@ -101,6 +101,6 @@ export class EventHandler {
             item.tabId = tab?.id;
             item.windowId = tab?.windowId;
         }
-        return { success: await this.downloads.download(item) };
+        return { success: Boolean(await this.downloads.download(item)) };
     }
 }

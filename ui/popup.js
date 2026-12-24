@@ -1,5 +1,5 @@
 const frame = document.getElementById('ariang');
-frame.src = 'ariang/index.html' + location.hash;
+frame.src = 'ariang/index.html' + location.search + location.hash;
 
 if (chrome.tabs.getZoomSettings) {
     chrome.tabs.getZoomSettings(({ defaultZoomFactor } = {}) => {

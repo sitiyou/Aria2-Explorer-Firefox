@@ -516,7 +516,9 @@
         $rootScope.$on('$routeChangeStart', function (event, next, current) {
             var location = $location.path();
 
-            if (new URLSearchParams($window.location.search).has('rpc') && location.indexOf('/task/detail/') !== 0) {
+            var params = new URLSearchParams($window.location.search);
+            if ((params.has('rpc') || params.has('confirm')) && location.indexOf('/task/detail/') !== 0 &&
+                !(params.has('confirm') && location === '/new')) {
                 $window.location.replace($window.location.pathname + '#!' + $location.url());
                 return;
             }

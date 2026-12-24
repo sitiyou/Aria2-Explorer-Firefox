@@ -1,5 +1,5 @@
 import Utils from '../utils.js';
-import { getDownloadHeaders } from '../browser/cookies.js';
+import { discardConfirmation, prepareConfirmation } from '../services/ConfirmationService.js';
 import { indexPage, openSidebar, resetSidebar, setSidebar, syncSidebar } from '../browser/sidebar.js';
 import { reportError } from '../logger.js';
 import { NID_TASK_STOPPED } from './NotificationManager.js';
@@ -25,19 +25,29 @@ export class UIManager {
         if (this.config.webUIOpenStyle === 'sidePanel') return resetSidebar(tabId);
     }
 
-    async launchUI(info) {
+    async launchUI(info, server, captureId) {
         const incognito = info?.incognito ?? chrome.extension.inIncognitoContext;
         const index = chrome.runtime.getURL(indexPage);
         if (typeof info === 'string' && info.startsWith(NID_TASK_STOPPED) && info.includes(':')) {
-            const [gid, server] = info.slice(NID_TASK_STOPPED.length).split(':');
-            if (!/^[a-f0-9]{1,16}$/i.test(gid) || !/^[a-f0-9]{64}$/.test(server)) throw new Error('Invalid task notification');
-            return createUITab(index + '?rpc=' + server + '#!/task/detail/' + gid, incognito);
+            const [gid, key] = info.slice(NID_TASK_STOPPED.length).split(':');
+            if (!/^[a-f0-9]{1,16}$/i.test(gid) || !/^[a-f0-9]{64}$/.test(key)) throw new Error('Invalid task notification');
+            return createUITab(index + '?rpc=' + key + '#!/task/detail/' + gid, incognito);
         }
         const style = this.config.webUIOpenStyle;
         const tabId = info?.filename !== undefined ? info.tabId : info?.id;
         const windowId = info?.windowId ?? this.tabs.windowId;
         const opened = style === 'sidePanel' && await openSidebar(tabId, windowId);
-        const url = await buildUrl(index, info);
+        const token = server && await prepareConfirmation(info, server, captureId);
+        const url = token ? index + '?confirm=' + token + '#!/new' : buildUrl(index, info);
+        try {
+            return await this.#open(url, { index, style, incognito, opened, tabId, windowId });
+        } catch (error) {
+            if (token) await discardConfirmation(token);
+            throw error;
+        }
+    }
+
+    async #open(url, { index, style, incognito, opened, tabId, windowId }) {
         if (opened) return setSidebar(url, tabId, windowId);
         if (style === 'popup') {
             const popup = chrome.runtime.getURL(popupPage);
@@ -115,7 +125,7 @@ export class UIManager {
 function isUIWindow(win) {
     return win.type === 'popup' && win.tabs?.length === 1 &&
         (Utils.isFirefox || win.incognito === chrome.extension.inIncognitoContext) &&
-        win.tabs[0].url?.split('#')[0] === chrome.runtime.getURL(indexPage);
+        win.tabs[0].url?.split(/[?#]/)[0] === chrome.runtime.getURL(indexPage);
 }
 
 function isIdlePage(url) {
@@ -132,17 +142,7 @@ function validBounds(win) {
     return { left, top, width, height };
 }
 
-async function buildUrl(index, info) {
-    if (info?.filename !== undefined && info.url) {
-        let url = index + '#!/new?url=' + encodeURIComponent(btoa(encodeURI(info.url)));
-        const referer = info.requestReferrer ?? info.referrer;
-        if (referer && referer !== 'about:blank') url += '&referer=' + encodeURIComponent(referer);
-        const headers = await getDownloadHeaders(info);
-        url += '&header=' + encodeURIComponent(headers.join('\n'));
-        if (info.filename) url += '&filename=' + encodeURIComponent(info.filename);
-        if (info.dir) url += '&dir=' + encodeURIComponent(info.dir);
-        return url;
-    }
+function buildUrl(index, info) {
     if (typeof info === 'string' && info.startsWith(NID_TASK_STOPPED)) {
         const gid = info.slice(NID_TASK_STOPPED.length);
         return index + '#!' + (gid ? '/task/detail/' + gid : '/stopped');

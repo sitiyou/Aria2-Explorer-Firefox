@@ -1,3 +1,5 @@
+import Utils from './utils.js';
+
 /**  @see https://aria2.github.io/manual/en/html/aria2c.html#aria2.changeGlobalOption */
 const globalExclusiveOptions = ["bt-max-open-files", "download-result",
     "keep-unfinished-download-result", "log", "log-level", "max-concurrent-downloads",
@@ -17,28 +19,13 @@ class Aria2Options {
      * @return {Promise<Object>} Aria2 global options promise
      */
     static async getGlobalOptions(rpcUrl) {
-        const localStorage = await chrome.storage.local.get('ariaNgOptions');
-        const ariaNgOptions = localStorage.ariaNgOptions;
-        let aria2SettingsMap = {};
-
+        const { ariaNgOptions } = await chrome.storage.local.get('ariaNgOptions');
         if (!ariaNgOptions) return {};
-        try {
-            /* Build [{rpcHost: rpcOptions}] maps array */
-            ariaNgOptions.rpcHost = ariaNgOptions.rpcHost.replace(/localhost|127\.0\.0\.1|\[::1\]/i, "localhost");
-            let key = ariaNgOptions.rpcHost + ':' + ariaNgOptions.rpcPort + '/' + ariaNgOptions.rpcInterface;
-            aria2SettingsMap[key] = ariaNgOptions.rpcOptions || {};
-            for (const rpcServer of ariaNgOptions.extendRpcServers) {
-                key = rpcServer.rpcHost + ':' + rpcServer.rpcPort + '/' + rpcServer.rpcInterface;
-                aria2SettingsMap[key] = rpcServer.rpcOptions || {};
-            }
-            /* Build map key */
-            let url = new URL(rpcUrl);
-            url.host = url.host.replace(/localhost|127\.0\.0\.1|\[::1\]/i, "localhost")
-            rpcUrl = url.host + url.pathname;
-        } catch (e) {
-            return {};
-        }
-        return aria2SettingsMap[rpcUrl] || {};
+        const { rpcUrl: endpoint } = Utils.parseUrl(rpcUrl);
+        const servers = [ariaNgOptions, ...(ariaNgOptions.extendRpcServers ?? [])];
+        const matches = servers.filter(server => Utils.ariaNgEndpoint(server) === endpoint);
+        if (matches.length > 1) throw new Error('Ambiguous RPC server');
+        return matches[0]?.rpcOptions ?? {};
     }
 
     /**

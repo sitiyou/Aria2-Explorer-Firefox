@@ -178,24 +178,16 @@ class Aria2 {
             let url = request.url;
             url = url.replace(/^ws/, "http");
 
-            const controller = new AbortController();
-            const { signal } = controller;
-            const timeoutId = setTimeout(() => controller.abort(), SOCKET_TIMEOUT);
-
-            try {
-                const response = await fetch(url, {
-                    method: "POST",
-                    body: request.payload,
-                    headers: {
-                        "Accept": "application/json",
-                        "Content-Type": "application/json"
-                    },
-                    signal
-                });
-                return await response.json();
-            } finally {
-                clearTimeout(timeoutId);
-            }
+            const response = await fetch(url, {
+                method: "POST",
+                body: request.payload,
+                headers: {
+                    "Accept": "application/json",
+                    "Content-Type": "application/json"
+                },
+                signal: AbortSignal.timeout(SOCKET_TIMEOUT)
+            });
+            return response.json();
         }
     }
 

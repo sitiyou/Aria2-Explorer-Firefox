@@ -14,7 +14,9 @@ test('vendored AriaNg release is pinned and uses the extension storage format', 
     const rpcService = await read('vendor/ariang/src/scripts/services/ariaNgSettingService.js');
 
     assert.equal(packageJson.version, '1.3.15');
-    assert.match(sourceHtml, /ng-app="ariaNg" ng-csp/);
+    assert.match(sourceHtml, /<html ng-csp>/);
+    assert.match(sourceHtml, /type="module" src="..\/..\/js\/ariang.js"/);
+    assert.doesNotMatch(sourceHtml, /ng-app=/);
     assert.match(sourceConstants, /optionStorageKey: 'Options'/);
     assert.match(sourceConstants, /appPrefix: 'AriaNg'/);
     assert.match(rpcService, /extendRpcServers/);
@@ -56,15 +58,16 @@ test('AriaNg trusts extension task links without trusting executable URLs', asyn
 
 test('popup keeps the task route and adjusts the frame for default zoom when supported', async () => {
     const script = await read('ui/popup.js');
-    const hash = '#!/task/detail/123';
+    const hash = '#!/new';
+    const search = '?confirm=test';
     for (const zoom of [undefined, 1, 1.25, 0.8]) {
         const frame = { offsetWidth: 790, offsetHeight: 580, style: {} };
         const tabs = zoom ? { getZoomSettings: callback => callback({ defaultZoomFactor: zoom }) } : {};
         vm.runInNewContext(script, {
-            chrome: { tabs, runtime: {} }, location: { hash },
+            chrome: { tabs, runtime: {} }, location: { hash, search },
             document: { getElementById: id => id === 'ariang' && frame }
         });
-        assert.equal(frame.src, 'ariang/index.html' + hash);
+        assert.equal(frame.src, 'ariang/index.html' + search + hash);
         if (zoom && zoom !== 1) {
             assert.equal(frame.style.width, Math.floor(790 / zoom) + 'px');
             assert.equal(frame.style.height, Math.floor(580 / zoom) + 'px');

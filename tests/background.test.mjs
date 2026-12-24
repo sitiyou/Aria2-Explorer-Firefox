@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { takeConfirmation } from '../js/services/ConfirmationService.js';
 import Utils from '../js/utils.js';
 import { CaptureManager } from '../js/background/CaptureManager.js';
 import { DownloadManager } from '../js/background/DownloadManager.js';
@@ -9,6 +10,7 @@ import { getCookies, getDownloadHeaders } from '../js/browser/cookies.js';
 
 function background(firefox = true) {
     const calls = [];
+    const session = {};
     const Configs = {
         integration: true, fileSize: 10, allowedSites: [], blockedSites: [], allowedExts: [], blockedExts: [],
         rpcList: [{ url: 'http://localhost:6800/jsonrpc', location: '' }], webUIOpenStyle: 'sidePanel'
@@ -31,7 +33,14 @@ function background(firefox = true) {
         },
         cookies: { getAll: async details => { calls.push(['cookies', details]); return []; } },
         tabs: { query: async () => [], create: async options => calls.push(['tab', options]) },
-        storage: { local: { get: async () => ({}) } },
+        storage: {
+            local: { get: async () => ({}) },
+            session: {
+                get: async () => structuredClone(session),
+                set: async values => Object.assign(session, structuredClone(values)),
+                remove: async key => { delete session[key]; }
+            }
+        },
         windows: {
             getAll: async () => [{ id: 1, incognito: false, focused: true }, { id: 2, incognito: true }],
             create: async options => { calls.push(['window', options]); return { id: 4 }; },
@@ -111,11 +120,12 @@ test('RPC and AriaNg honor an omitted or trimmed Referer without changing the co
             filename: 'file.zip', cookieStoreId: 'firefox-container-2', requestReferrer };
         const expected = requestReferrer ?? item.referrer;
         await downloads.send2Aria(item, Configs.rpcList[0]);
-        await ui.launchUI(item);
+        await ui.launchUI(item, Configs.rpcList[0]);
         const options = calls.find(([name]) => name === 'rpc')[1];
         assert.equal(options.referer, expected || undefined);
         const url = calls.find(([name]) => name === 'tab')[1].url;
-        assert.equal(new URLSearchParams(url.split('?')[1]).get('referer'), expected || null);
+        const pending = await takeConfirmation(new URL(url).searchParams.get('confirm'));
+        assert.equal(pending.options.referer, expected || undefined);
         const queries = calls.filter(([name, query]) => name === 'cookies' && query.partitionKey);
         assert.equal(queries.length, 2);
         for (const [, query] of queries) assert.equal(query.partitionKey.topLevelSite, 'https://example.com');
@@ -130,9 +140,11 @@ test('observed headers retain the browser request without adding cookies from st
     const headers = await getDownloadHeaders(item, Configs.rpcList[0]);
     assert.deepEqual([...headers], ['user-agent: Observed', 'Accept-Language: ja', 'X-File: test', 'Cookie: file=demo']);
     Configs.webUIOpenStyle = 'tab';
-    await ui.launchUI(item);
+    await ui.launchUI(item, Configs.rpcList[0]);
     const url = calls.find(([name]) => name === 'tab')[1].url;
-    assert.equal(new URLSearchParams(url.split('?')[1]).get('header'), headers.join('\n'));
+    assert.doesNotMatch(url, /Cookie|demo|file.zip/);
+    const pending = await takeConfirmation(new URL(url).searchParams.get('confirm'));
+    assert.equal(pending.options.header, headers.join('\n'));
     const empty = await getDownloadHeaders({ ...item, requestHeaders: [] }, Configs.rpcList[0]);
     assert.deepEqual([...empty], ['User-Agent: ' + navigator.userAgent]);
     assert.equal(calls.some(([name]) => name === 'cookies'), false);
@@ -142,7 +154,7 @@ test('RPC trust and explicit custom headers are respected for captured requests'
     const { downloads, chrome, calls } = background();
     const rpc = { url: 'http://example.org:6800/jsonrpc' };
     chrome.storage.local.get = async () => ({ ariaNgOptions: {
-        rpcHost: 'example.org', rpcPort: '6800', rpcInterface: 'jsonrpc', extendRpcServers: [],
+        protocol: 'http', rpcHost: 'example.org', rpcPort: '6800', rpcInterface: 'jsonrpc', extendRpcServers: [],
         rpcOptions: { header: 'x-file: custom\nX-Extra: 1' }
     } });
     t.mock.method(globalThis, 'fetch', async (url, { body }) => {
@@ -392,4 +404,35 @@ test('a tab in another Firefox store cannot grant site or Alt exceptions', () =>
     item.cookieStoreId = 'firefox-container-1';
     assert.equal(capture.shouldCapture(item), false);
     assert.equal(capture.shouldCapture(item), true);
+});
+
+test('confirmation retains the matched RPC, directory and Firefox history until submission', async () => {
+    for (const firefox of [true, false]) {
+        const { Configs, capture, calls } = background(firefox);
+        Configs.askBeforeDownload = true;
+        Configs.webUIOpenStyle = 'tab';
+        Configs.rpcList.push({ url: 'https://token:secret@second.test/jsonrpc', pattern: '*.iso', location: '/iso/' });
+        await capture.captureDownload({ id: 17, url: 'https://example.org/file.iso', filename: 'file.iso',
+            state: 'in_progress', fileSize: 20 * 1024 * 1024 });
+        assert.equal(calls[0][0], 'cancel');
+        assert.ok(!calls.some(([event]) => event === 'erase'));
+        const url = new URL(calls.find(([event]) => event === 'tab')[1].url);
+        assert.equal(url.hash, '#!/new');
+        assert.doesNotMatch(url.href, /secret|second.test|file.iso/);
+        const token = url.searchParams.get('confirm');
+        const pending = await takeConfirmation(token);
+        assert.equal(pending.captureId, firefox ? 17 : undefined);
+        assert.equal(pending.rpc, 'https://second.test/jsonrpc');
+        assert.equal(pending.options.dir, '/iso/');
+        assert.equal(pending.options.out, 'file.iso');
+        await assert.rejects(takeConfirmation(token), /Missing/);
+    }
+});
+
+test('a failed confirmation launch discards pending request data', async () => {
+    const { ui, chrome, Configs } = background();
+    Configs.webUIOpenStyle = 'tab';
+    chrome.tabs.create = async () => { throw new Error('Tab creation failed'); };
+    await assert.rejects(ui.launchUI({ url: 'https://a.test/file', filename: 'file' }, Configs.rpcList[0]), /Tab creation/);
+    assert.deepEqual(await chrome.storage.session.get(null), {});
 });

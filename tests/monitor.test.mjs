@@ -89,3 +89,17 @@ test('retry delays double independently up to 15s local and 30s remote, then res
     assert.equal(availability.length, calls.local.length + 1);
     assert.equal(availability[6], true);
 });
+
+test('HTTP RPC applies the eight-second deadline to response parsing', async t => {
+    const controller = new AbortController();
+    const timeout = t.mock.method(AbortSignal, 'timeout', () => controller.signal);
+    t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
+        async json() {
+            assert.equal(signal, controller.signal);
+            controller.abort(new DOMException('deadline', 'TimeoutError'));
+            signal.throwIfAborted();
+        }
+    }));
+    await assert.rejects(new Aria2().getGlobalStat(), { name: 'TimeoutError' });
+    assert.deepEqual(timeout.mock.calls[0].arguments, [8000]);
+});

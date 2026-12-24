@@ -1,3 +1,4 @@
+import Utils from './utils.js';
 import { ConfigService } from './services/ConfigService.js';
 import { saveSettings, watchRpcChanges } from './services/RpcSyncService.js';
 import { UIController } from './options/UIController.js';
@@ -27,10 +28,25 @@ function transfer(target, successKey, failureKey, operation) {
 }
 
 async function init() {
+    Utils.localizeHtmlPage();
     byId('settings').onsubmit = event => event.preventDefault();
     if (location.search.endsWith('upgrade-storage')) await upgradeStorage();
     const config = new ConfigService();
+    let initialized = false;
+    byId('reset').onclick = async () => {
+        if (!confirm(chrome.i18n.getMessage('ClearSettingsDes'))) return;
+        try {
+            await config.reset();
+            localStorage.clear();
+            if (initialized) location.reload();
+            else chrome.runtime.reload();
+        } catch (error) {
+            alert(error.message);
+        }
+    };
+
     await config.ready;
+    initialized = true;
     watchRpcChanges(config);
     const ui = new UIController(config);
     config.subscribe(changes => ui.render(changes));
@@ -54,17 +70,6 @@ async function init() {
             byId('save').disabled = false;
         }
     };
-    byId('reset').onclick = async () => {
-        if (!confirm(chrome.i18n.getMessage('ClearSettingsDes'))) return;
-        try {
-            await config.reset();
-            localStorage.clear();
-            ui.render();
-        } catch (error) {
-            alert(error.message);
-        }
-    };
-
     byId('upload').onclick = transfer('#sync-result', 'uploadConfigSucceed', 'uploadConfigFailed',
         () => chrome.storage.sync.set(snapshot(config)));
     byId('download').onclick = transfer('#sync-result', 'downloadConfigSucceed', 'downloadConfigFailed', async () => {

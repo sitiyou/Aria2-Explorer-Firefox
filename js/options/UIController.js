@@ -40,7 +40,6 @@ export class UIController {
         this.config = settings.values;
         this.rpc = new RpcManager(settings);
         document.documentElement.lang = chrome.i18n.getUILanguage();
-        Utils.localizeHtmlPage();
         byId('webStoreUrl').href = Utils.getWebStoreUrl();
         byId('version').textContent = 'v' + chrome.runtime.getManifest().version;
         byId('shortcuts-setting').onclick = () => openShortcuts().catch(error => alert(error.message));
@@ -115,6 +114,7 @@ export class UIController {
         this.rpc.render();
         this.#baseline = this.snapshot();
         this.#original = structuredClone(this.config);
+        this.#original.rpcList = this.rpc.collect();
         this.status('', '');
     }
 

@@ -66,7 +66,7 @@ export class MenuManager {
             action('MENU_RPC_LIST', '🔘 ' + message('selectDefaultRpcStr'));
             for (const rpc of defaults) {
                 action('MENU_RPC_LIST-' + rpc.i, rpc.name, {
-                    parentId: 'MENU_RPC_LIST', type: 'radio', checked: rpc.pattern === '*'
+                    parentId: 'MENU_RPC_LIST', type: 'radio', checked: config.rpcList[rpc.i] === primary
                 });
             }
         }
@@ -152,8 +152,8 @@ export class MenuManager {
                 tabId: tab.id, windowId: tab.windowId, incognito: tab.incognito, cookieStoreId: tab.cookieStoreId
             };
             if (this.config.askBeforeExport) {
-                item.dir = this.downloads.getRpcServer(item.url).location;
-                return this.ui.launchUI(item);
+                item.multiTask = item.url.includes('\n');
+                return this.ui.launchUI(item, this.downloads.getRpcServer(item.url));
             }
             const server = this.config.rpcList[index];
             item.dir = server.location;

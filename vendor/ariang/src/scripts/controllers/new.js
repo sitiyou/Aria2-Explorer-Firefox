@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    angular.module('ariaNg').controller('NewTaskController', ['$rootScope', '$scope', '$location', '$timeout', 'ariaNgCommonService', 'ariaNgLogService', 'ariaNgKeyboardService', 'ariaNgFileService', 'ariaNgSettingService', 'aria2TaskService', 'aria2SettingService', function ($rootScope, $scope, $location, $timeout, ariaNgCommonService, ariaNgLogService, ariaNgKeyboardService, ariaNgFileService, ariaNgSettingService, aria2TaskService, aria2SettingService) {
+    angular.module('ariaNg').controller('NewTaskController', ['$rootScope', '$scope', '$location', '$timeout', 'ariaNgCommonService', 'ariaNgLogService', 'ariaNgKeyboardService', 'ariaNgFileService', 'ariaNgSettingService', 'aria2TaskService', 'aria2SettingService', 'ariaNgTask', function ($rootScope, $scope, $location, $timeout, ariaNgCommonService, ariaNgLogService, ariaNgKeyboardService, ariaNgFileService, ariaNgSettingService, aria2TaskService, aria2SettingService, ariaNgTask) {
         var tabStatusItems = [
             {
                 name: 'links',
@@ -71,7 +71,17 @@
 
             saveDownloadPath(options);
 
-            return aria2TaskService.newUriTasks(tasks, pauseOnAdded, responseCallback);
+            var captured = confirmation && angular.isNumber(confirmation.captureId) &&
+                tasks.length === 1 && tasks[0].urls[0] === confirmation.url;
+
+            return aria2TaskService.newUriTasks(tasks, pauseOnAdded, function (response) {
+                if (captured && response.results && response.results.length === 1 && response.results[0].data) {
+                    window.chrome.downloads.erase({id: confirmation.captureId}).catch(function (error) {
+                        window.console.error('Failed to erase captured download', error.name);
+                    });
+                }
+                responseCallback(response);
+            });
         };
 
         var downloadByTorrent = function (pauseOnAdded, responseCallback) {
@@ -120,7 +130,11 @@
             exportCommandApiOptions: null
         };
 
-        if (parameters.url) {
+        var confirmation = ariaNgTask.confirmation;
+        if (confirmation) {
+            $scope.context.urls = confirmation.url;
+            $scope.context.options = angular.copy(confirmation.options);
+        } else if (parameters.url) {
             try {
                 $scope.context.urls = ariaNgCommonService.base64UrlDecode(parameters.url);
             } catch (ex) {

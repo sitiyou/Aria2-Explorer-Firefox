@@ -10,8 +10,7 @@ const NID_CAPTURED_OTHERS = "NID_CAPTURED_OTHERS";
 
 export async function taskNotificationId(rpcUrl, gid) {
     const endpoint = Utils.parseUrl(rpcUrl).rpcUrl;
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
-    const key = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
+    const key = await Utils.rpcKey(endpoint);
     return NID_TASK_STOPPED + gid + ':' + key;
 }
 

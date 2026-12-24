@@ -22,8 +22,9 @@ AriaNg stays open, checks that the open AriaNg follows the change, and opens a t
 detail page. It verifies that new task input survives a second RPC change
 and checks the new task, settings and status pages for script errors.
 It also tests invalid RPC rules, a notification for a second server, removal
-of that server, and the toolbar popup at the selected task. Set `HEADFUL=1` to show the
-browser. Screenshots are written to `tests/e2e/artifacts/`.
+of that server, and the toolbar popup at the selected task. A local HTTP download
+exercises confirmation with a second server, a Unicode secret, a custom directory,
+request headers, and Firefox history cleanup. Set `HEADFUL=1` to show the browser. Screenshots are written to `tests/e2e/artifacts/`.
 
 The build produces unpacked extensions in `build/chromium/` and `build/firefox/`,
 and unsigned ZIP packages in `build/`. Only extension runtime files and license
@@ -98,6 +99,17 @@ in `AriaNg.Options`. A missing or ambiguous match displays an error.
 The detail tab uses an in-memory copy of the options. Leaving task details
 returns to the saved default server.
 
+Download confirmations use a random, single-use key in the page URL. The page
+has one minute to read the task from `storage.session`. Reading consumes the key,
+so there is no time limit on editing the form. Reloading the page cannot replay
+the request. The selected endpoint, directory, filename and HTTP metadata travel
+together. Firefox keeps the canceled browser entry until aria2 accepts the
+original URL. Closing the page or submitting a different URL retains the entry.
+
+`js/ariang.js` checks the toolbar's default RPC selection before bootstrapping
+AngularJS and listens for changes while the options page is closed. Each server
+keeps its own HTTP method, headers, options and directory history. Settings saves
+and imports prepare these values before writing the settings used by capture.
 
 When a different page changes the RPC connection, idle task lists and the
 status page reload automatically. New tasks, settings, task details and

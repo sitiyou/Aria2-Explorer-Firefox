@@ -1,3 +1,4 @@
+import { pendingConfirmation } from './DownloadManager.js';
 import Utils from '../utils.js';
 import DownloadCapture from '../browser/downloads.js';
 import { IconManager } from '../IconUtils/IconManager.js';
@@ -87,7 +88,8 @@ export class CaptureManager {
         if (item.referrer === 'about:blank') item.referrer = '';
         const server = this.downloads.getRpcServer(item.url + item.filename);
         await chrome.downloads.cancel(item.id);
-        let successful = await this.downloads.download(item, server);
+        let successful = await this.downloads.download(item, server, Utils.isFirefox ? item.id : undefined);
+        if (successful === pendingConfirmation) return true;
         if (!successful && Utils.isLocalhost(server.url)) {
             successful = await this.downloads.download({ ...item, type: 'DOWNLOAD_VIA_BROWSER' });
         }

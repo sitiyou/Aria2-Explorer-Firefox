@@ -90,6 +90,6 @@ export class ConfigService {
 
     async reset() {
         await chrome.storage.local.clear();
-        await this.set(DefaultConfigs);
+        await chrome.storage.local.set(DefaultConfigs);
     }
 }

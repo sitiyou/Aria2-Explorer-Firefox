@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,7 +59,7 @@ async function startAria2(secret) {
         child.kill();
         rmSync(dir, { recursive: true, force: true });
     };
-    return { port, secret, call, stop };
+    return { port, secret, dir, call, stop };
 }
 
 async function addPausedTask(aria2, fileName) {
@@ -144,9 +145,65 @@ async function visitAriaNgPages(page, aria2Version) {
     }
 }
 
+async function verifyConfirmation(browser, options, alpha) {
+    const source = createHttpServer((request, response) => {
+        if (request.url === '/') {
+            response.setHeader('Content-Type', 'text/html');
+            response.end('<a href="/confirm.iso" download>Download</a>');
+            return;
+        }
+        response.writeHead(200, { 'Content-Disposition': 'attachment; filename="confirm.iso"',
+            'Content-Type': 'application/octet-stream', 'Content-Length': 1048576 });
+        response.write('partial');
+    });
+    await new Promise(resolve => source.listen(0, '127.0.0.1', resolve));
+    const url = 'http://127.0.0.1:' + source.address().port + '/confirm.iso';
+    const dir = path.join(alpha.dir, 'matched');
+    const page = await browser.newPage();
+    try {
+        await options.evaluate(async dir => {
+            const { rpcList } = await chrome.storage.local.get('rpcList');
+            rpcList[1].pattern = '*.iso';
+            rpcList[1].location = dir;
+            await chrome.storage.local.set({ rpcList, webUIOpenStyle: 'tab', askBeforeDownload: true, fileSize: '0' });
+        }, dir);
+        await page.goto(new URL(url).origin);
+        await page.click('a');
+        await poll(options, 'the matched RPC and original URL', target => {
+            const view = chrome.extension.getViews().find(view => view.location.search.startsWith('?confirm='));
+            const input = view?.document.querySelector('textarea[name=urls]');
+            return input?.value === target &&
+                view.angular.element(view.document.body).injector().get('ariaNgSettingService').getCurrentRpcDisplayName() === 'Alpha';
+        }, url);
+        const id = await poll(options, 'retained browser history before submission', async url =>
+            (await chrome.downloads.search({ url }))[0]?.id, url);
+        await options.evaluate(() => {
+            const view = chrome.extension.getViews().find(view => view.location.search.startsWith('?confirm='));
+            view.document.querySelector('a[ng-click="startDownload(true)"]').click();
+        });
+        await poll(options, 'history removal after successful handoff', async id =>
+            !(await chrome.downloads.search({ id })).length, id);
+        const tasks = await alpha.call('aria2.tellWaiting', [0, 100]);
+        const task = tasks.find(task => task.files[0].uris.some(uri => uri.uri === url));
+        if (!task || task.dir !== dir || !task.files[0].path.endsWith('/confirm.iso')) {
+            throw new Error('Confirmed task did not retain the matched RPC and file options');
+        }
+
+        const submitted = await alpha.call('aria2.getOption', [task.gid]);
+        if (!submitted.header?.includes('User-Agent:') || submitted.referer !== new URL(url).origin + '/') {
+            throw new Error('Confirmed task did not retain the browser headers and referrer');
+        }
+        console.log('ok   confirmation submits to the matching RPC before erasing Firefox history');
+    } finally {
+        await page.close();
+        source.closeAllConnections();
+        source.close();
+    }
+}
+
 async function main() {
     mkdirSync(ARTIFACTS_DIR, { recursive: true });
-    const alpha = await startAria2('alpha-secret');
+    const alpha = await startAria2('alpha-密钥-🚀');
     const bravo = await startAria2('bravo-secret');
     const browser = await puppeteer.launch({
         browser: 'firefox',
@@ -156,6 +213,9 @@ async function main() {
         env: { ...process.env, MOZ_REMOTE_ALLOW_SYSTEM_ACCESS: '1' },
         extraPrefsFirefox: {
             'extensions.webextensions.uuids': JSON.stringify({ [geckoId]: EXTENSION_UUID }),
+            'browser.download.folderList': 2,
+            'browser.download.dir': alpha.dir,
+            'browser.download.alwaysOpenPanel': false,
         },
     });
     let ariaNg;
@@ -247,6 +307,7 @@ async function main() {
         }
         console.log('ok   notification opens a secondary server task without changing the default or the draft');
 
+        await verifyConfirmation(browser, options, alpha);
         await options.evaluate(() => {
             document.getElementById('removeRpc-1').click();
             document.getElementById('save').click();

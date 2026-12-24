@@ -11,30 +11,49 @@ class Utils {
     */
     static exportRpcToAriaNg(rpcList, ariaNgOptions) {
 
-        if (!ariaNgOptions || !Object.keys(ariaNgOptions).length)
-            ariaNgOptions = structuredClone(DefaultAriaNgOptions);
+        const options = ariaNgOptions && Object.keys(ariaNgOptions).length
+            ? structuredClone(ariaNgOptions) : structuredClone(DefaultAriaNgOptions);
+        const saved = [options, ...(options.extendRpcServers ?? [])];
+        const servers = this.compactRpcList(rpcList).map((server, index) => {
+            const { rpcUrl, secretKey } = this.parseUrl(server.url);
+            const previous = saved.find(item => this.ariaNgEndpoint(item) === rpcUrl);
+            const url = new URL(rpcUrl);
+            const result = {
+                rpcAlias: server.name, protocol: url.protocol.slice(0, -1), rpcHost: url.hostname,
+                rpcPort: url.port, rpcInterface: url.pathname.slice(1),
+                secret: this.encodeAriaNgSecret(secretKey),
+                httpMethod: previous?.httpMethod ?? 'POST',
+                rpcRequestHeaders: previous?.rpcRequestHeaders ?? '',
+                rpcOptions: previous?.rpcOptions ?? {},
+                settingHistory: previous?.settingHistory ?? {}
+            };
+            if (index) result.rpcId = previous?.rpcId || this.generateUid();
+            return result;
+        });
+        return Object.assign(options, servers[0], { extendRpcServers: servers.slice(1) });
+    }
 
-        const saved = ariaNgOptions.extendRpcServers || [];
-        const servers = this.compactRpcList(rpcList);
-        const additional = [];
-        for (const [index, server] of servers.entries()) {
-            const url = new URL(server.url);
-            const protocol = url.protocol.slice(0, -1);
-            const rpcInterface = url.pathname.slice(1);
-            let target = ariaNgOptions;
-            if (index > 0) {
-                const previous = saved.find(item => item.rpcHost === url.hostname && item.rpcPort === url.port &&
-                    item.rpcInterface === rpcInterface && item.protocol === protocol);
-                target = previous || { rpcId: Utils.generateUid(), httpMethod: 'POST' };
-                additional.push(target);
-            }
-            Object.assign(target, {
-                rpcAlias: server.name, protocol, rpcHost: url.hostname, rpcPort: url.port, rpcInterface,
-                secret: btoa(decodeURIComponent(url.password))
-            });
+    // AriaNg's angular-utf8-base64 encodes each UTF-16 code unit separately, including surrogate pairs.
+    static encodeAriaNgSecret(value) {
+        let bytes = '';
+        for (let i = 0; i < value.length; i++) {
+            const code = value.charCodeAt(i);
+            if (code < 128) bytes += value[i];
+            else if (code < 2048) bytes += String.fromCharCode(192 | code >> 6, 128 | code & 63);
+            else bytes += String.fromCharCode(224 | code >> 12, 128 | code >> 6 & 63, 128 | code & 63);
         }
-        ariaNgOptions.extendRpcServers = additional;
-        return ariaNgOptions;
+        return btoa(bytes);
+    }
+
+    static ariaNgEndpoint(server) {
+        if (!server.rpcHost) return;
+        const port = server.rpcPort ? ':' + server.rpcPort : '';
+        return server.protocol + '://' + server.rpcHost + port + '/' + server.rpcInterface;
+    }
+
+    static async rpcKey(endpoint) {
+        const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+        return Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
     }
 
     static compileRule(rule) {
@@ -54,39 +73,19 @@ class Utils {
         return 'none';
     }
 
+    static defaultRpc(rpcList) {
+        return rpcList.find(server => server.pattern === '*') || rpcList[0];
+    }
+
     static compactRpcList(rpcList) {
-        let compactRpcList = [];
-
-        if (!rpcList || rpcList.length < 1)
-            return compactRpcList;
-
-        /* find the default rpc server */
-        let defaultRpcIndex = 0
-        for (const i in rpcList) {
-            let patterns = rpcList[i]['pattern'].split(',') || [];
-            if (patterns.includes('*')) {
-                defaultRpcIndex = i;
-                break;
-            }
-        }
-
-        compactRpcList.push(rpcList[defaultRpcIndex]);
-
-        /* Remove rpc item with same url */
-        for (const sourceRpc of rpcList) {
-            let included = false;
-            let sourceUrl = sourceRpc.url.replace("127.0.0.1", "localhost").replace("[::1]", "localhost");
-            for (const targetRpc of compactRpcList) {
-                let targetUrl = targetRpc.url.replace("127.0.0.1", "localhost").replace("[::1]", "localhost");
-                if (sourceUrl.split(`//`)[1] == targetUrl.split(`//`)[1]) {
-                    included = true;
-                    break;
-                }
-            }
-            if (!included)
-                compactRpcList.push(sourceRpc);
-        }
-        return compactRpcList;
+        if (!rpcList?.length) return [];
+        const seen = new Set();
+        return [this.defaultRpc(rpcList), ...rpcList].filter(server => {
+            const key = new URL(server.url).href;
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+        });
     }
 
     static generateUid() {
@@ -233,6 +232,7 @@ class Utils {
     static validateRpcUrl(rpcUrl) {
         try {
             var url = new URL(rpcUrl);
+            decodeURIComponent(url.password);
         } catch (error) {
             return "INVALID";
         }

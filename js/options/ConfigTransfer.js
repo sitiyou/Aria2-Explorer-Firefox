@@ -1,6 +1,6 @@
 import { DefaultConfigs } from '../config.js';
 import { validateSettings } from '../services/ConfigService.js';
-import { AriaNgOptionsKey, syncRpcToAriaNg } from '../services/RpcSyncService.js';
+import { AriaNgOptionsKey, saveSettings } from '../services/RpcSyncService.js';
 
 export function snapshot(config) {
     const data = validateSettings(config.values);
@@ -16,12 +16,7 @@ export async function restore(config, data, fromFile) {
     const input = { ...data };
     if (typeof input.ariaNgOptions === 'string') input.ariaNgOptions = JSON.parse(input.ariaNgOptions);
     const values = validateSettings(input);
-    const ariaNgOptions = values.ariaNgOptions;
-    if (fromFile) delete values.ariaNgOptions;
-    await config.set(fromFile ? { ...DefaultConfigs, ...values } : values);
-    if (ariaNgOptions) {
-        syncRpcToAriaNg(config.values.rpcList, ariaNgOptions);
-    }
+    await saveSettings(config, fromFile ? { ...DefaultConfigs, ...values } : values);
 }
 
 export function exportFile(config) {

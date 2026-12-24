@@ -223,6 +223,7 @@
                 protocol: setting.protocol,
                 httpMethod: setting.httpMethod,
                 rpcRequestHeaders: setting.rpcRequestHeaders,
+                rpcOptions: angular.copy(setting.rpcOptions || {}),
                 secret: setting.secret,
                 settingHistory: angular.copy(setting.settingHistory || {})
             };

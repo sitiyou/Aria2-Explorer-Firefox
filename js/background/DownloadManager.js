@@ -5,6 +5,8 @@ import { downloadInBrowser } from '../browser/downloads.js';
 import { getDownloadHeaders } from '../browser/cookies.js';
 import { reportError } from '../logger.js';
 
+export const pendingConfirmation = Symbol('pendingConfirmation');
+
 export class DownloadManager {
     constructor(config, ui, notifications) {
         this.config = config;
@@ -14,15 +16,15 @@ export class DownloadManager {
 
     getRpcServer(url) {
         const { rpcList } = this.config;
-        let defaultRpc = rpcList[0];
         for (const server of rpcList.slice(1)) {
-            if (server.pattern === '*') defaultRpc = server;
-            else if (server.pattern.split(',').some(pattern => Utils.matchRule(url, pattern.trim()))) return server;
+            if (server.pattern !== '*' && server.pattern.split(',').some(pattern => Utils.matchRule(url, pattern))) {
+                return server;
+            }
         }
-        return defaultRpc;
+        return Utils.defaultRpc(rpcList);
     }
 
-    async download(item, rpcItem) {
+    async download(item, rpcItem, captureId) {
         if (!item?.url) throw new TypeError('Missing download URL');
         item.multiTask ??= item.url.includes('\n');
         if (item.type === 'DOWNLOAD_VIA_BROWSER') return downloadInBrowser(item);
@@ -31,8 +33,8 @@ export class DownloadManager {
         item.dir = rpcItem.location;
         if (this.config.askBeforeDownload || item.multiTask) {
             try {
-                await this.ui.launchUI(item);
-                return true;
+                await this.ui.launchUI(item, rpcItem, captureId);
+                return pendingConfirmation;
             } catch (error) {
                 reportError('Opening the download confirmation failed', error);
                 return false;
@@ -67,7 +69,7 @@ export class DownloadManager {
 }
 
 async function applyGlobalOptions(aria2, url) {
-    const options = await Aria2Options.getGlobalOptions(url);
+    const options = await Aria2Options.getGlobalOnlyOptions(url);
     if (Object.keys(options).length) {
         const response = await aria2.setGlobalOptions(options);
         if (response.error) throw response.error;
