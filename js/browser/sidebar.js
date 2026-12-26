@@ -1,6 +1,6 @@
 import Utils from '../utils.js';
 
-export const indexPage = 'ui/ariang/index.html';
+export const indexPage = 'ui/manager/index.html';
 
 export async function openSidebar(tabId, windowId) {
     try {

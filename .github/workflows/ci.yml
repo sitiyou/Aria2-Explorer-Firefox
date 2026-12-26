@@ -19,8 +19,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
-      - name: Build AriaNg from locked dependencies
-        run: python3 tools/build_ariang.py
+      - name: Build the manager from locked dependencies
+        run: python3 tools/build_frontend.py
       - name: Run tests
         run: node --test tests/*.test.mjs
       - name: Test RPC changes and popup navigation in Firefox

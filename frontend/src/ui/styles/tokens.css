@@ -1,0 +1,159 @@
+:root,
+:root[data-theme="light"] {
+    color-scheme: light;
+
+    --ae-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", system-ui, sans-serif;
+    --ae-font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+
+    --ae-ground: #edf2f8;
+    --ae-grid-line: rgba(20, 74, 156, 0.06);
+    --ae-paper: #ffffff;
+    --ae-paper-hover: #f5f9ff;
+    --ae-well: #e4ecf6;
+    --ae-well-hover: #d8e3f2;
+    --ae-scrim: rgba(14, 24, 42, 0.48);
+
+    --ae-ink: #121c2d;
+    --ae-ink-2: #28364e;
+    --ae-ink-muted: #455670;
+    --ae-ink-subtle: #4f617c;
+
+    --ae-border: #ced9e8;
+    --ae-stitch: #b8c7dd;
+    --ae-edge: #9eb1cc;
+    --ae-edge-strong: #6d83a4;
+    --ae-track: #7f94b4;
+
+    --ae-accent: #1458c4;
+    --ae-accent-hover: #0f49a8;
+    --ae-accent-pressed: #0c3d8e;
+    --ae-accent-ledge: #0a3173;
+    --ae-accent-fg: #ffffff;
+    --ae-accent-wash: #e6f0ff;
+    --ae-accent-wash-2: #d6e6ff;
+    --ae-accent-ink: #0f469e;
+    --ae-accent-line: #8ab4f8;
+    --ae-ring: #1458c4;
+    --ae-ring-halo: rgba(20, 88, 196, 0.22);
+
+    --ae-dl: #1458c4;
+    --ae-dl-fill: #1b69e0;
+    --ae-dl-wash: #e6f0ff;
+    --ae-dl-ink: #0f469e;
+    --ae-dl-line: #93baf8;
+
+    --ae-ok: #0b7250;
+    --ae-ok-fill: #128c63;
+    --ae-ok-wash: #e2f5ed;
+    --ae-ok-ink: #085d40;
+    --ae-ok-line: #8ad3b8;
+
+    --ae-warn: #944e06;
+    --ae-warn-fill: #d48016;
+    --ae-warn-wash: #fdf2dc;
+    --ae-warn-ink: #7a3e03;
+    --ae-warn-line: #e4ba72;
+
+    --ae-danger: #c02a34;
+    --ae-danger-hover: #a61f29;
+    --ae-danger-ledge: #82141c;
+    --ae-danger-fg: #ffffff;
+    --ae-danger-wash: #fde8ea;
+    --ae-danger-ink: #991b24;
+    --ae-danger-line: #e9a3aa;
+
+    --ae-toast-bg: #121c2d;
+    --ae-toast-fg: #f4f8ff;
+
+    --ae-shadow-key: 0 2px 0 #b8c7dd;
+    --ae-shadow-key-hover: 0 3px 0 #9eb1cc;
+    --ae-shadow-key-accent: 0 2px 0 var(--ae-accent-ledge);
+    --ae-shadow-key-danger: 0 2px 0 var(--ae-danger-ledge);
+    --ae-shadow-sheet: 3px 3px 0 rgba(20, 44, 84, 0.11);
+    --ae-shadow-stamp: 2px 2px 0 rgba(20, 44, 84, 0.11);
+    --ae-shadow-pop: 4px 4px 0 rgba(18, 28, 45, 0.17);
+
+    --ae-radius-xs: 3px;
+    --ae-radius-sm: 5px;
+    --ae-radius-md: 7px;
+    --ae-radius-lg: 8px;
+    --ae-radius-cut: 5px 11px 5px 5px;
+    --ae-radius-pill: 999px;
+
+    --ae-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --ae-dur-fast: 110ms;
+    --ae-dur-base: 150ms;
+}
+
+:root[data-theme="dark"],
+:root.dark-mode {
+    color-scheme: dark;
+
+    --ae-ground: #0e1420;
+    --ae-grid-line: rgba(116, 172, 255, 0.055);
+    --ae-paper: #161f2f;
+    --ae-paper-hover: #1d283c;
+    --ae-well: #1f2b40;
+    --ae-well-hover: #283751;
+    --ae-scrim: rgba(4, 7, 14, 0.72);
+
+    --ae-ink: #f0f5fc;
+    --ae-ink-2: #cfdbee;
+    --ae-ink-muted: #a2b4d0;
+    --ae-ink-subtle: #91a6c7;
+
+    --ae-border: #2a3750;
+    --ae-stitch: #364765;
+    --ae-edge: #3e5070;
+    --ae-edge-strong: #5c7399;
+    --ae-track: #4c5f80;
+
+    --ae-accent: #2266cf;
+    --ae-accent-hover: #2a72de;
+    --ae-accent-pressed: #1b56b3;
+    --ae-accent-ledge: #113878;
+    --ae-accent-fg: #ffffff;
+    --ae-accent-wash: #1a2d4c;
+    --ae-accent-wash-2: #223b63;
+    --ae-accent-ink: #94c5ff;
+    --ae-accent-line: #3e69a8;
+    --ae-ring: #7ab5ff;
+    --ae-ring-halo: rgba(122, 181, 255, 0.28);
+
+    --ae-dl: #5ca4ff;
+    --ae-dl-fill: #4793f5;
+    --ae-dl-wash: #182c4b;
+    --ae-dl-ink: #96c7ff;
+    --ae-dl-line: #39629d;
+
+    --ae-ok: #46c89a;
+    --ae-ok-fill: #2ea87d;
+    --ae-ok-wash: #133128;
+    --ae-ok-ink: #82e6c1;
+    --ae-ok-line: #296550;
+
+    --ae-warn: #f0b256;
+    --ae-warn-fill: #d4902c;
+    --ae-warn-wash: #332715;
+    --ae-warn-ink: #fad089;
+    --ae-warn-line: #785926;
+
+    --ae-danger: #c93b44;
+    --ae-danger-hover: #b42e37;
+    --ae-danger-ledge: #7d1920;
+    --ae-danger-fg: #ffffff;
+    --ae-danger-wash: #391c22;
+    --ae-danger-ink: #fda8ae;
+    --ae-danger-line: #7e3942;
+
+    --ae-toast-bg: #eef4fc;
+    --ae-toast-fg: #101826;
+
+    --ae-shadow-key: 0 2px 0 #090d16;
+    --ae-shadow-key-hover: 0 3px 0 #070a12;
+    --ae-shadow-key-accent: 0 2px 0 var(--ae-accent-ledge);
+    --ae-shadow-key-danger: 0 2px 0 var(--ae-danger-ledge);
+    --ae-shadow-sheet: 3px 3px 0 #090d16;
+    --ae-shadow-stamp: 2px 2px 0 #090d16;
+    --ae-shadow-pop: 4px 4px 0 #060910;
+}

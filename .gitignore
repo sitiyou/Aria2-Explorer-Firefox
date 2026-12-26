@@ -12,3 +12,4 @@ __pycache__/
 /vendor/ariang/dist/
 /node_modules/
 /tests/e2e/artifacts/
+/frontend/node_modules/

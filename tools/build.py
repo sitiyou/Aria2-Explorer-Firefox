@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 EXTENSION_FILES = (
     'manifest.json', 'background.js', 'aria2.html', 'options.html',
-    'js', 'css', 'images', '_locales', 'ui', 'LICENSE', 'acknowledgment.txt',
+    'js', 'css', 'images', '_locales', 'ui/manager', 'LICENSE', 'acknowledgment.txt',
 )
 
 
@@ -35,7 +35,7 @@ def build(browser, gecko_id, name):
         manifest['background'] = {'scripts': ['background.js'], 'type': 'module'}
         manifest['incognito'] = 'spanning'
         manifest['sidebar_action'] = {
-            'default_panel': 'ui/ariang/index.html',
+            'default_panel': 'ui/manager/index.html',
             'default_title': name,
             'default_icon': 'images/logo32.png',
             'open_at_install': False,

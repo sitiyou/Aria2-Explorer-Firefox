@@ -44,7 +44,7 @@ def prepare_notes(version):
         raise SystemExit('Provide English and 简体中文 notes for the release.')
     metadata = {'version': {
         'release_notes': {'en-US': translations[2].strip(), 'zh-CN': translations[4].strip()},
-        'approval_notes': 'Built from vendored AriaNg sources with npm and Python. '
+        'approval_notes': 'Built from Svelte and TypeScript sources with npm and Python. '
                           'See docs/amo-source-submission.md in the attached source ZIP for build instructions.'
     }}
     (BUILD / 'release-notes.md').write_text(notes + '\n', encoding='utf-8')

@@ -1,4 +1,13 @@
 {
+   "remindCaptureTipSetting": {
+      "message": "Upozornit při zachycení stahování z jiných rozšíření"
+   },
+   "unsupportedKeepAwake": {
+      "message": "Tento prohlížeč nepodporuje zabránění přechodu systému do režimu spánku."
+   },
+   "firefoxShortcutsHelp": {
+      "message": "Otevřete about:addons a v nabídce pod ikonou ozubeného kola vyberte správu klávesových zkratek rozšíření."
+   },
    "appName": {
       "message": "Aria2 Explorer"
    },
@@ -186,7 +195,7 @@
       "message": "Ikona stavu vypnutí odposlechu"
    },
    "WebUIOpenStyleStr": {
-      "message": "Otevřít AriaNG v"
+      "message": "Otevřít Aria2 Explorer v"
    },
    "WebUIOpenStyle1": {
       "message": "Vyskakovací okno"
@@ -201,7 +210,7 @@
       "message": "Boční panel"
    },
    "openWebUIStr": {
-      "message": "Otevřít AriaNG"
+      "message": "Otevřít Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "Spustit Aria2"
@@ -213,7 +222,7 @@
       "message": "Synchronizace s cloudem"
    },
    "configCloudSyncDes": {
-      "message": "Synchronizovat nastavení AriaNg a rozšíření s aktuálním přihlášeným účtem prohlížeče"
+      "message": "Synchronizovat nastavení Aria2 Explorer a rozšíření s aktuálním přihlášeným účtem prohlížeče"
    },
    "uploadConfigWarn": {
       "message": "Neplatná nebo prázdná data místní konfigurace, přesto pokračovat?"
@@ -263,9 +272,6 @@
    "Acknowledgment": {
       "message": "Potvrzení"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "Nastavení RPC se změnilo. Synchronizovat tyto změny s AriaNG a přepsat?"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "Vytvoření úlohy ke stažení přes nezabezpečený protokol HTTP/WebSocket může potenciálně vystavit tajný klíč a související cookies webových stránek na veřejné síti."
    },
@@ -275,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "Při dotazování na nastavení stahování byste měli určit, zda smazat související cookies webových stránek."
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "Zdá se, že Aria2 Manager není nainstalován, přístup k kanálu \"Alex Recommends\" pro více informací?"
+   "aria2ManagerHelp": {
+      "message": "Aria2 Manager se nespustil. Otevřít jeho stránku na GitHubu?"
    },
    "ClearSettingsDes": {
       "message": "Potvrdit vymazání všech nastavení?"
@@ -383,8 +389,11 @@
    "invalidRule": {
       "message": "Neplatné pravidlo"
    },
+   "previewOnClick": {
+      "message": "Před otevřením okna zobrazit náhled"
+   },
    "windowBlurClose": {
-      "message": "Zavřít okno AriaNg při ztrátě zaměření"
+      "message": "Zavřít okno Aria2 Explorer při ztrátě zaměření"
    },
    "unassigned": {
       "message": "Nepřiřazeno"

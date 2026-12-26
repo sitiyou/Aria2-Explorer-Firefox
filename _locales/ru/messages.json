@@ -1,4 +1,13 @@
 {
+   "remindCaptureTipSetting": {
+      "message": "Уведомлять о перехвате загрузок из других расширений"
+   },
+   "unsupportedKeepAwake": {
+      "message": "Этот браузер не позволяет предотвратить переход системы в спящий режим."
+   },
+   "firefoxShortcutsHelp": {
+      "message": "Откройте about:addons, нажмите на шестерёнку и выберите управление сочетаниями клавиш расширений."
+   },
    "appName": {
       "message": "Aria2 Explorer"
    },
@@ -186,7 +195,7 @@
       "message": "Значок состояния «Перехват выключен»"
    },
    "WebUIOpenStyleStr": {
-      "message": "Открыть AriaNG в"
+      "message": "Открыть Aria2 Explorer в"
    },
    "WebUIOpenStyle1": {
       "message": "Всплывающее окно"
@@ -201,7 +210,7 @@
       "message": "Боковая панель"
    },
    "openWebUIStr": {
-      "message": "Открыть AriaNG"
+      "message": "Открыть Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "Запустить Aria2"
@@ -213,7 +222,7 @@
       "message": "Облачная синхронизация"
    },
    "configCloudSyncDes": {
-      "message": "Синхронизировать конфигурации AriaNg и расширения с текущей учетной записью браузера"
+      "message": "Синхронизировать конфигурации Aria2 Explorer и расширения с текущей учетной записью браузера"
    },
    "uploadConfigWarn": {
       "message": "Некорректные или пустые данные локальной конфигурации, продолжить?"
@@ -263,9 +272,6 @@
    "Acknowledgment": {
       "message": "Признание"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "Настройки RPC изменены. Синхронизировать эти изменения с AriaNG и перезаписать?"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "Создание задачи на загрузку через небезопасный HTTP/WebSocket протокол может потенциально раскрыть секретный ключ и связанные с ним Cookies в открытой сети."
    },
@@ -275,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "Вы должны решить, удалять ли связанные Cookies веб-сайта при запросе настроек загрузки."
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "Похоже, Aria2 Manager не установлен, хотите перейти в канал 'Alex Recommends' для получения дополнительной информации?"
+   "aria2ManagerHelp": {
+      "message": "Не удалось запустить Aria2 Manager. Открыть страницу проекта на GitHub?"
    },
    "ClearSettingsDes": {
       "message": "Подтвердите, что хотите очистить все настройки?"
@@ -383,8 +389,11 @@
    "invalidRule": {
       "message": "Неверное правило"
    },
+   "previewOnClick": {
+      "message": "Показывать предпросмотр перед открытием окна"
+   },
    "windowBlurClose": {
-      "message": "Закрывать окно AriaNg при потере фокуса"
+      "message": "Закрывать окно Aria2 Explorer при потере фокуса"
    },
    "unassigned": {
       "message": "Не назначено"

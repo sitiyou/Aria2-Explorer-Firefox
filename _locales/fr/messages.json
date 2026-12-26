@@ -1,4 +1,13 @@
 {
+   "remindCaptureTipSetting": {
+      "message": "Signaler les téléchargements interceptés depuis d’autres extensions"
+   },
+   "unsupportedKeepAwake": {
+      "message": "Ce navigateur ne permet pas d’empêcher la mise en veille du système."
+   },
+   "firefoxShortcutsHelp": {
+      "message": "Ouvrez about:addons, puis cliquez sur la roue dentée et choisissez la gestion des raccourcis clavier des extensions."
+   },
    "appName": {
       "message": "Aria2 Explorer"
    },
@@ -186,7 +195,7 @@
       "message": "Icône d'état d'interception désactivée"
    },
    "WebUIOpenStyleStr": {
-      "message": "Ouvrir AriaNG dans"
+      "message": "Ouvrir Aria2 Explorer dans"
    },
    "WebUIOpenStyle1": {
       "message": "Popup"
@@ -201,7 +210,7 @@
       "message": "Panneau latéral"
    },
    "openWebUIStr": {
-      "message": "Ouvrir AriaNG"
+      "message": "Ouvrir Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "Démarrer Aria2"
@@ -213,7 +222,7 @@
       "message": "Synchronisation cloud"
    },
    "configCloudSyncDes": {
-      "message": "Synchroniser les configurations d'AriaNg et de l'extension avec le compte navigateur actuellement connecté"
+      "message": "Synchroniser les configurations d'Aria2 Explorer et de l'extension avec le compte navigateur actuellement connecté"
    },
    "uploadConfigWarn": {
       "message": "Données de configuration locales invalides ou vides, continuer ?"
@@ -263,9 +272,6 @@
    "Acknowledgment": {
       "message": "Reconnaissance"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "Les paramètres RPC ont changé. Synchroniser ces changements avec AriaNG et les écraser ?"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "Créer une tâche de téléchargement via un protocole HTTP/WebSocket non sécurisé pourrait exposer la clé secrète et les cookies associés sur le réseau public."
    },
@@ -275,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "Vous devez décider si vous souhaitez supprimer les cookies associés au site lors de la demande des paramètres de téléchargement."
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "Il semble qu'Aria2 Manager ne soit pas installé, souhaitez-vous accéder au canal \"Alex Recommends\" pour plus d'informations ?"
+   "aria2ManagerHelp": {
+      "message": "Aria2 Manager n’a pas démarré. Ouvrir sa page GitHub ?"
    },
    "ClearSettingsDes": {
       "message": "Confirmer pour effacer tous les paramètres ?"
@@ -383,8 +389,11 @@
    "invalidRule": {
       "message": "Règle non valide"
    },
+   "previewOnClick": {
+      "message": "Afficher un aperçu avant d’ouvrir la fenêtre"
+   },
    "windowBlurClose": {
-      "message": "Fermer la fenêtre AriaNg quand elle perd le focus"
+      "message": "Fermer la fenêtre Aria2 Explorer quand elle perd le focus"
    },
    "unassigned": {
       "message": "Non attribué"

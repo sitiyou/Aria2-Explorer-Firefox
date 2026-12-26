@@ -1,3 +1,4 @@
+import { createPreferences } from '../ui/manager/options.js';
 import Utils from './utils.js';
 import { ConfigService } from './services/ConfigService.js';
 import { saveSettings, watchRpcChanges } from './services/RpcSyncService.js';
@@ -48,9 +49,27 @@ async function init() {
     await config.ready;
     initialized = true;
     watchRpcChanges(config);
-    const ui = new UIController(config);
+    const ui = new UIController(config, createPreferences(config.values));
     config.subscribe(changes => ui.render(changes));
     ui.render();
+    if (location.search === '?rpc-import') {
+        const entry = JSON.parse(sessionStorage.getItem('rpcImport'));
+        sessionStorage.removeItem('rpcImport');
+        history.replaceState(null, '', location.pathname);
+        if (!entry || Utils.validateRpcUrl(entry.url) === 'INVALID') throw new Error('Invalid RPC server');
+        const endpoint = Utils.parseUrl(entry.url);
+        const index = config.values.rpcList.findIndex(item => Utils.parseUrl(item.url).rpcUrl === endpoint.rpcUrl);
+        if (index < 0) ui.rpc.add({ name: entry.name, url: entry.url }).focus();
+        else {
+            const secret = byId('secretKey-' + index);
+            if (endpoint.secretKey) {
+                secret.value = endpoint.secretKey;
+                secret.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            secret.focus();
+        }
+        ui.rpc.changed();
+    }
 
     byId('save').disabled = false;
     byId('settings').onsubmit = async event => {

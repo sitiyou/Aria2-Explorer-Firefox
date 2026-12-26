@@ -1,9 +1,10 @@
 import Utils from '../utils.js';
+import { reportError } from '../logger.js';
 import Aria2 from '../aria2.js';
-import Aria2Options from '../aria2Options.js';
+import Aria2Options, { rpcHeaders, taskDefaults } from '../aria2Options.js';
+import { restoreServerOptions } from '../services/ServerOptions.js';
 import { downloadInBrowser } from '../browser/downloads.js';
 import { getDownloadHeaders } from '../browser/cookies.js';
-import { reportError } from '../logger.js';
 
 export const pendingConfirmation = Symbol('pendingConfirmation');
 
@@ -26,12 +27,12 @@ export class DownloadManager {
 
     async download(item, rpcItem, captureId) {
         if (!item?.url) throw new TypeError('Missing download URL');
-        item.multiTask ??= item.url.includes('\n');
+        item.multiTask ||= item.url.includes('\n');
         if (item.type === 'DOWNLOAD_VIA_BROWSER') return downloadInBrowser(item);
         item.filename ||= '';
         rpcItem ??= this.getRpcServer(item.url + item.filename);
         item.dir = rpcItem.location;
-        if (this.config.askBeforeDownload || item.multiTask) {
+        if (this.config.askBeforeDownload || item.askBeforeDownload || item.multiTask) {
             try {
                 await this.ui.launchUI(item, rpcItem, captureId);
                 return pendingConfirmation;
@@ -44,21 +45,25 @@ export class DownloadManager {
     }
 
     async send2Aria(downloadItem, rpcItem) {
-        const options = await buildOptions(downloadItem, rpcItem);
-        const aria2 = new Aria2({ ...Utils.parseUrl(rpcItem.url), name: rpcItem.name });
+        const profile = await Aria2Options.profile(rpcItem.url);
+        const options = await buildOptions(downloadItem, rpcItem, profile);
+        const aria2 = new Aria2({ ...Utils.parseUrl(rpcItem.url), name: rpcItem.name, headers: rpcHeaders(profile) });
         let response;
         try {
+            await restoreServerOptions(profile, aria2.rpcUrl, (method, ...args) => aria2.request('aria2.' + method, ...args));
             response = await aria2.addUri(downloadItem.url, options);
             if (response.error) throw response.error;
+            if (!response.result) throw new Error('Missing task ID');
         } catch (error) {
             const message = error.message || '';
             const contextMessage = /unauthorized/i.test(message) ? 'Secret key is incorrect.'
                 : /failed to fetch/i.test(message) ? 'Aria2 server is unreachable.' : 'Error: ' + message;
             this.notifications.notifyTaskStatus({ method: 'aria2.onExportError', source: aria2, contextMessage });
             return false;
+        } finally {
+            aria2.closeSocket();
         }
 
-        applyGlobalOptions(aria2, rpcItem.url).catch(error => reportError('Updating global options failed', error));
         const filename = downloadItem.filename || Utils.getFileNameFromUrl(downloadItem.url);
         this.notifications.notifyTaskStatus({
             method: 'aria2.onExportSuccess', source: aria2, gid: response.result,
@@ -68,26 +73,13 @@ export class DownloadManager {
     }
 }
 
-async function applyGlobalOptions(aria2, url) {
-    const options = await Aria2Options.getGlobalOnlyOptions(url);
-    if (Object.keys(options).length) {
-        const response = await aria2.setGlobalOptions(options);
-        if (response.error) throw response.error;
+async function buildOptions(downloadItem, rpcItem, profile) {
+    const options = taskDefaults(profile, /^magnet:/i.test(downloadItem.url) ? 'torrent' : 'capture');
+    if (!/^magnet:/i.test(downloadItem.url)) {
+        options.header = await getDownloadHeaders(downloadItem, rpcItem, options.header);
+        const referer = downloadItem.requestReferrer ?? downloadItem.referrer;
+        if (referer) options.referer = referer;
     }
-}
-
-async function buildOptions(downloadItem, rpcItem) {
-    const headers = await getDownloadHeaders(downloadItem, rpcItem);
-    const options = await Aria2Options.getUriTaskOptions(rpcItem.url);
-    if (options.header) {
-        const configured = options.header.split(/\r?\n/).filter(h => !/^(cookie|user-agent|connection):/i.test(h));
-        const names = new Set(configured.map(h => h.split(':', 1)[0].toLowerCase()));
-        options.header = headers.filter(h => !names.has(h.split(':', 1)[0].toLowerCase())).concat(configured);
-    } else {
-        options.header = headers;
-    }
-    const referer = downloadItem.requestReferrer ?? downloadItem.referrer;
-    if (referer) options.referer = referer;
     if (downloadItem.filename) options.out = downloadItem.filename;
     if (downloadItem.dir) options.dir = downloadItem.dir;
     return Object.assign(options, downloadItem.options);

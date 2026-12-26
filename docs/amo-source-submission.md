@@ -1,70 +1,57 @@
 # AMO source submission
 
-The Firefox package embeds AriaNg 1.3.15 from the upstream source release at
-https://github.com/mayswind/AriaNg/tree/1.3.15. Its source, MIT license,
-`package.json`, and lockfile are included in `vendor/ariang/`. The source
-changes upgrade AngularJS and its core modules to 1.8.3, add the `ng-csp`
-directive, and use a fixed build identifier so
-the output is reproducible without Git metadata. The AngularJS link whitelist
-also permits Firefox and Chromium extension URLs for task navigation. The Firefox extension settings
-integration uses AriaNg's existing `AriaNg.Options` local-storage key and
-`extendRpcServers` option format. RPC changes reload idle task lists and
-the status page. Editing views prompt the user to reload manually.
+The toolbar preview, full manager, sidebar, download confirmation, and
+notification details share a locally bundled Svelte application, and the
+extension options page uses the same Svelte component library for its layout
+and manager preference controls (`frontend/src/options.ts`, `Options.svelte`,
+`Preferences.svelte`, and `PreferenceFields.svelte`). All readable TypeScript,
+Svelte, and CSS sources are in `frontend/src/`. Option persistence, RPC profile
+synchronization, and browser integration use the readable scripts under `js/`.
+The manager reads the existing RPC profile format. No AngularJS or AriaNg
+runtime is included.
 
-The upstream AriaNg build bundles third-party dependencies declared in its
-`package.json` and pinned by `package-lock.json`. Their original sources can be
-retrieved from the npm registry or the pinned Git commit in the lockfile. The
-build retains upstream license notices and includes AriaNg's MIT license in the
-extension package.
+## Rebuild
 
-## Build environment
-
-- Linux, macOS, or Windows with Python 3 and Node.js 22 or later.
-- `npx` available with Node.js.
-- The build invokes npm 8.19.4 through npx and installs exact dependencies from
-  `vendor/ariang/package-lock.json`. Network access to npm and the pinned Git
-  dependency is required on the first build.
-- No global Gulp installation is required.
-
-From the repository root:
+Use Python 3, Node.js 22.12 or later and npx. The first build needs access to
+the npm registry. Run these commands from the extracted source directory.
 
 ```sh
-python3 tools/build_ariang.py
+python3 tools/build_frontend.py
 node --test tests/*.test.mjs
-python3 tools/build.py firefox --name "Aria2 Explorer (sitiyou's fork)" --gecko-id 'aria2-explorer@sitiyou'
+python3 tools/build.py firefox
 npx --yes web-ext@10.8.0 lint --source-dir build/firefox
-python3 tools/source_package.py
 ```
 
-`build_ariang.py` installs the locked dependencies, runs the upstream Gulp
-build, and copies its output to `ui/ariang/`. `build.py` packages the selected
-Firefox browser manifest and extension files. `source_package.py` creates
-`build/aria2e-source.zip`, including readable project and AriaNg sources,
-build scripts, lockfiles, license notices, and the generated extension files
-for comparison. It excludes Git metadata, dependencies, and intermediate build
-folders.
+`build_frontend.py` invokes npm 8.19.4 to install the exact dependencies in
+`frontend/package-lock.json` with install scripts disabled. It runs
+`svelte-check`, then Vite compiles and bundles both entry points
+(`frontend/index.html` and `frontend/src/options.ts`) using
+`frontend/vite.config.js`. The generated `index.html`, `manager.js`,
+`manager.css`, `options.js`, `options.css`, `shared.js`, `shared.css`,
+`text.js`, and `THIRD-PARTY.txt` replace `ui/manager/`. The build uses no Git
+metadata.
 
-AriaNg's original external announcements and remote recommendation pages are
-not part of the vendored 1.3.15 source. The extension CSP also permits frames
-only from the extension itself and the aria2 UI protocol. The AriaNg help link
-opens the upstream source repository only when the user explicitly activates
-it; it does not load remote content into the extension.
+`build.py firefox` creates the Firefox manifest (default name `Aria2 Explorer
+(sitiyou's fork)`, Gecko ID `aria2-explorer@sitiyou`) and packages runtime files
+under `build/firefox/` and in the unsigned `build/aria2e-firefox-<version>.zip`.
+When preparing a release submission, run `python3 tools/source_package.py` to
+produce the separate readable source archive `build/aria2e-source.zip`. It
+includes the lockfiles, build scripts, license notices, and generated files for
+comparison. Git metadata, installed dependencies, local build directories, test
+artifacts, and archived AriaNg sources under `vendor/ariang/` are excluded.
 
-## Third-party library sources
+## Third-party sources
 
-AriaNg's package manifest and lockfile identify bundled libraries and exact
-versions. The upstream AriaNg source repository contains the original build
-manifest and source inputs. Important direct dependency source links include:
+See `frontend/package.json` and `frontend/package-lock.json` for exact versions
+and npm source archives. Vite collects bundled runtime library notices (`svelte`,
+`@lucide/svelte` including Feather-derived icons, and `esm-env`) in
+`ui/manager/THIRD-PARTY.txt`. The upstream BSD 3-Clause license and
+acknowledgements (including Mayswind's AriaNg 1.3.15 MIT notice for the RPC
+profile format and parts of the translations) remain in [LICENSE](../LICENSE)
+and [acknowledgment.txt](../acknowledgment.txt).
 
-- AriaNg 1.3.15: https://github.com/mayswind/AriaNg/tree/1.3.15
-- AngularJS: https://github.com/angular/angular.js/tree/v1.8.3
-- Bootstrap: https://github.com/twbs/bootstrap/tree/v3.4.1
-- jQuery: https://github.com/jquery/jquery/tree/3.4.1
-- ECharts: https://github.com/apache/echarts/tree/3.8.5
-- Moment.js: https://github.com/moment/moment/tree/2.29.4
-- AdminLTE: https://github.com/ColorlibHQ/AdminLTE/tree/v2.4.18
-- Font Awesome: https://github.com/FortAwesome/Font-Awesome/tree/v4.7.0
-
-The exact dependency list and pinned versions are in
-`vendor/ariang/package.json` and `vendor/ariang/package-lock.json`; consult
-those files for all transitive and Git dependencies.
+- [Svelte](https://github.com/sveltejs/svelte)
+- [Lucide](https://github.com/lucide-icons/lucide)
+- [esm-env](https://github.com/benmccann/esm-env)
+- [Vite](https://github.com/vitejs/vite)
+- [Vite plugin for Svelte](https://github.com/sveltejs/vite-plugin-svelte)

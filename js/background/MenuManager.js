@@ -77,7 +77,7 @@ export class MenuManager {
             const title = message('contextmenuTitle');
             const contexts = ['link', 'selection'];
             if (config.askBeforeExport) {
-                items.push({ id: 'MENU_EXPORT_TO', title: title + 'AriaNG', contexts });
+                items.push({ id: 'MENU_EXPORT_TO', title: title + 'Aria2 Explorer', contexts });
             } else {
                 for (const [i, rpc] of config.rpcList.entries()) {
                     const label = config.rpcList.length === 1 ? title + rpc.name + '  📥' : '📥 ' + title + rpc.name;
@@ -149,13 +149,14 @@ export class MenuManager {
         if (id.startsWith('MENU_EXPORT_TO')) {
             const item = {
                 url: info.linkUrl || info.selectionText, referrer: info.frameUrl || info.pageUrl, filename: '',
-                tabId: tab.id, windowId: tab.windowId, incognito: tab.incognito, cookieStoreId: tab.cookieStoreId
+                tabId: tab.id, windowId: tab.windowId, incognito: tab.incognito, cookieStoreId: tab.cookieStoreId, topLevelUrl: tab.url
             };
+            item.multiTask = item.url.includes('\n');
             if (this.config.askBeforeExport) {
-                item.multiTask = item.url.includes('\n');
                 return this.ui.launchUI(item, this.downloads.getRpcServer(item.url));
             }
             const server = this.config.rpcList[index];
+            if (item.multiTask) return this.ui.launchUI(item, server);
             item.dir = server.location;
             return this.downloads.send2Aria(item, server);
         }

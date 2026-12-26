@@ -1,6 +1,6 @@
 const SCHEME_ARIA2_START = "aria2://start/";
-const PROMOTION_DES = "Aria2ManagerPromotionDes";
-const PROMOTION_PAGE = chrome.runtime.getURL('ui/ariang/index.html') + "#!recommend?path=/posts/3#usage";
+const HELP_DES = "aria2ManagerHelp";
+const HELP_PAGE = 'https://github.com/alexhua/aria2-manager/';
 const TIMEOUT = 800 // timeout for scheme URL invoke （unit:ms）
 
 var focused = true;
@@ -33,12 +33,12 @@ window.location.href = SCHEME_ARIA2_START;
 
 setTimeout(() => {
     if (focused) {
-        let des = chrome.i18n.getMessage(PROMOTION_DES) || PROMOTION_DES;
+        let des = chrome.i18n.getMessage(HELP_DES) || HELP_DES;
         if (confirm(des)) {
             confirmed = true;
-            window.location.href = PROMOTION_PAGE;
+            window.location.href = HELP_PAGE;
         } else {
-            console.log('Promotion is canceled, web page will close.')
+            console.log('Help is canceled, web page will close.')
             window.close();
         }
     }

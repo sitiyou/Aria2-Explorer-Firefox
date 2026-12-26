@@ -7,7 +7,7 @@ const byId = id => document.getElementById(id);
 const message = key => chrome.i18n.getMessage(key);
 const dependencies = {
     askBeforeExport: 'contextMenus', checkClick: 'integration',
-    keepAwake: 'monitorAria2', keepSilent: 'allowNotification', windowBlurClose: 'window'
+    keepAwake: 'monitorAria2', keepSilent: 'allowNotification', windowBlurClose: 'window', previewOnClick: 'window'
 };
 
 function showSection() {
@@ -36,7 +36,8 @@ export class UIController {
     #baseline;
     #original;
 
-    constructor(settings) {
+    constructor(settings, preferences) {
+        this.preferences = preferences;
         this.config = settings.values;
         this.rpc = new RpcManager(settings);
         document.documentElement.lang = chrome.i18n.getUILanguage();
@@ -81,8 +82,8 @@ export class UIController {
     }
 
     snapshot() {
-        return JSON.stringify(Array.from(document.querySelectorAll('form input, textarea, [aria-pressed]'),
-            el => [el.id, el.value, el.checked, el.getAttribute('aria-pressed')]));
+        return JSON.stringify([this.preferences.collect(), ...Array.from(document.querySelectorAll('form input, textarea, [aria-pressed]'),
+            el => [el.id, el.value, el.checked, el.getAttribute('aria-pressed')])]);
     }
 
     get dirty() {
@@ -111,6 +112,7 @@ export class UIController {
         byId(this.config.webUIOpenStyle).checked = true;
         byId(this.config.iconOffStyle).checked = true;
         this.updateDependencies();
+        this.preferences.render(this.config);
         this.rpc.render();
         this.#baseline = this.snapshot();
         this.#original = structuredClone(this.config);
@@ -129,6 +131,7 @@ export class UIController {
             }
         }
         const data = {
+            ...this.preferences.collect(),
             fileSize: byId('fileSize').value,
             webUIOpenStyle: document.querySelector('[name=webUIOpenStyle]:checked').value,
             iconOffStyle: document.querySelector('[name=iconOffStyle]:checked').value,
@@ -149,7 +152,7 @@ export class UIController {
         const mode = this.config.colorModeId;
         const dark = mode === 1 || (mode === 2 && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.classList.toggle('dark-mode', dark);
-        byId('colorMode').querySelector('span').textContent = message(modes[mode]);
+        byId('colorModeLabel').textContent = message(modes[mode]);
     }
 }
 

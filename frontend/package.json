@@ -1,0 +1,19 @@
+{
+  "name": "aria2-explorer-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "gallery": "vite --host 127.0.0.1 --open /components.html",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
+  },
+  "devDependencies": {
+    "@lucide/svelte": "1.96.0",
+    "@sveltejs/vite-plugin-svelte": "6.2.4",
+    "@types/chrome": "0.1.38",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

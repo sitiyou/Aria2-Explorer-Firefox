@@ -1,10 +1,10 @@
 import Utils from '../utils.js';
-import { discardConfirmation, prepareConfirmation } from '../services/ConfirmationService.js';
+import { discardConfirmation, discardDraft, prepareConfirmation, prepareDraft } from '../services/ConfirmationService.js';
 import { indexPage, openSidebar, resetSidebar, setSidebar, syncSidebar } from '../browser/sidebar.js';
 import { reportError } from '../logger.js';
 import { NID_TASK_STOPPED } from './NotificationManager.js';
 
-const popupPage = 'ui/popup.html';
+export const popupPage = indexPage + '?preview=1';
 
 export class UIManager {
     #windows = new Map();
@@ -17,7 +17,8 @@ export class UIManager {
 
     syncAction() {
         const style = this.config.webUIOpenStyle;
-        const popup = style === 'popup' ? chrome.runtime.getURL(popupPage) : '';
+        const preview = style === 'popup' || (style === 'window' && this.config.previewOnClick);
+        const popup = preview ? chrome.runtime.getURL(popupPage) : '';
         return Promise.all([chrome.action.setPopup({ popup }), syncSidebar(style === 'sidePanel')]);
     }
 
@@ -49,19 +50,7 @@ export class UIManager {
 
     async #open(url, { index, style, incognito, opened, tabId, windowId }) {
         if (opened) return setSidebar(url, tabId, windowId);
-        if (style === 'popup') {
-            const popup = chrome.runtime.getURL(popupPage);
-            await chrome.action.setPopup({ popup: popup + url.slice(index.length) });
-            try {
-                await chrome.action.openPopup();
-            } catch (error) {
-                reportError('Opening popup failed, opening a tab', error);
-                await createUITab(url, incognito);
-            } finally {
-                await chrome.action.setPopup({ popup });
-            }
-            return;
-        }
+        if (style === 'popup') return this.openInWindow(url, incognito);
         const tabs = await chrome.tabs.query({ url: index });
         const tab = tabs.find(tab => (!Utils.isFirefox || tab.incognito === incognito) &&
             (url === index || isIdlePage(tab.url)));
@@ -73,6 +62,21 @@ export class UIManager {
         }
         if (style === 'window') return this.openInWindow(url, incognito);
         return createUITab(url, incognito);
+    }
+
+    async expand({ rpc, route, draft }, incognito) {
+        if (!/^[a-f0-9]{64}$/.test(rpc) || !/^(all|downloading|waiting|stopped|new|settings|task\/detail\/[a-f0-9]{1,16})$/i.test(route)) {
+            throw new Error('Invalid manager request');
+        }
+        if (draft && route !== 'new') throw new Error('Invalid draft route');
+        const token = draft && await prepareDraft(rpc, draft);
+        const url = chrome.runtime.getURL(indexPage) + '?rpc=' + rpc + (token ? '&draft=' + token : '') + '#!/' + route;
+        try {
+            return await this.openInWindow(url, incognito);
+        } catch (error) {
+            if (token) await discardDraft(token);
+            throw error;
+        }
     }
 
     async restoreWindows() {
@@ -129,7 +133,7 @@ function isUIWindow(win) {
 }
 
 function isIdlePage(url) {
-    return url && /^(?:#!\/(?:downloading|waiting|stopped|status))?$/.test(new URL(url).hash);
+    return url && /^(?:#!\/(?:downloading|waiting|stopped|all))?$/.test(new URL(url).hash);
 }
 
 function validBounds(win) {

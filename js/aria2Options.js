@@ -1,86 +1,44 @@
 import Utils from './utils.js';
+import { profileFor, rememberedOptions } from './services/ServerOptions.js';
 
-/**  @see https://aria2.github.io/manual/en/html/aria2c.html#aria2.changeGlobalOption */
-const globalExclusiveOptions = ["bt-max-open-files", "download-result",
-    "keep-unfinished-download-result", "log", "log-level", "max-concurrent-downloads",
-    "max-download-result", "max-overall-download-limit", "max-overall-upload-limit",
-    "optimize-concurrent-downloads", "save-cookies", "save-session", "server-stat-of"];
+const globalOnly = new Set([
+    'bt-max-open-files', 'download-result', 'keep-unfinished-download-result', 'log', 'log-level',
+    'max-concurrent-downloads', 'max-download-result', 'max-overall-download-limit', 'max-overall-upload-limit',
+    'optimize-concurrent-downloads', 'save-cookies', 'save-session', 'server-stat-of', 'rpc-save-upload-metadata'
+]);
 
-class Aria2Options {
-
-    /**
-     * Extract Aria2 global options from ariaNG options
-     * 
-     * Caution: The Aria2 options is extracted from ariaNG settings by its RPC URL, so an Aria2 server
-     *          with same RPC URL but different options will be treated as the same one. 
-     * 
-     * @param {string} rpcUrl the whole Aria2 RPC url
-     * 
-     * @return {Promise<Object>} Aria2 global options promise
-     */
-    static async getGlobalOptions(rpcUrl) {
-        const { ariaNgOptions } = await chrome.storage.local.get('ariaNgOptions');
-        if (!ariaNgOptions) return {};
-        const { rpcUrl: endpoint } = Utils.parseUrl(rpcUrl);
-        const servers = [ariaNgOptions, ...(ariaNgOptions.extendRpcServers ?? [])];
-        const matches = servers.filter(server => Utils.ariaNgEndpoint(server) === endpoint);
-        if (matches.length > 1) throw new Error('Ambiguous RPC server');
-        return matches[0]?.rpcOptions ?? {};
-    }
-
-    /**
-     * Extract Aria2 global only options from ariaNG options
-     *  
-     * @param {string} rpcUrl the whole Aria2 RPC url
-     * 
-     * @return {Promise<Object>} Aria2 global only options
-     */
-    static async getGlobalOnlyOptions(rpcUrl) {
-        let globalOnlyOptions = await Aria2Options.getGlobalOptions(rpcUrl);
-
-        for (const key of Object.keys(globalOnlyOptions)) {
-            if (!globalExclusiveOptions.includes(key)) {
-                delete globalOnlyOptions[key];
-            }
-        }
-        return globalOnlyOptions;
-    }
-
-    /**
-     * Extract Aria2 task options from ariaNG options
-     *  
-     * @param {string} rpcUrl the whole Aria2 RPC url
-     * 
-     * @return {Promise<Object>} Aria2 task options
-     */
-    static async getTaskOptions(rpcUrl) {
-        let taskOptions = await Aria2Options.getGlobalOptions(rpcUrl);
-
-        for (const key of Object.keys(taskOptions)) {
-            if (globalExclusiveOptions.includes(key)) {
-                delete taskOptions[key];
-            }
-        }
-        return taskOptions;
-    }
-
-    /**
-     * Extract Aria2 URI type task options from ariaNG options
-     *  
-     * @param {string} rpcUrl the whole Aria2 RPC url
-     * 
-     * @return {Promise<Object>} Aria2 task options
-     */
-    static async getUriTaskOptions(rpcUrl) {
-        let taskOptions = await Aria2Options.getGlobalOptions(rpcUrl);
-
-        for (const key of Object.keys(taskOptions)) {
-            if (globalExclusiveOptions.includes(key) || /^(bt|metalink)-.+/i.test(key)) {
-                delete taskOptions[key];
-            }
-        }
-        return taskOptions;
-    }
+export function taskDefaults(profile, kind) {
+    const options = profile?.rpcOptions ?? {};
+    const remembered = rememberedOptions(options);
+    const skipDefaults = profile?.rpcOptionsRevision || profile?.saveRpcOptions === false;
+    return Object.fromEntries(Object.entries(options).filter(([key]) => {
+        if (globalOnly.has(key) || (skipDefaults && Object.hasOwn(remembered, key))) return false;
+        if (kind !== 'capture' && !Object.hasOwn(remembered, key)) return false;
+        if (/^(bt-|seed-|pause-metadata|max-upload-limit)/.test(key)) return kind === 'torrent';
+        if (key.startsWith('metalink-')) return kind === 'metalink';
+        if (kind === 'torrent' && /^(http-|ftp-|split$|min-split-size$|max-connection-per-server$|header$|referer$)/.test(key)) return false;
+        return true;
+    }));
 }
 
-export default Aria2Options;
+export function rpcHeaders(profile) {
+    const headers = {};
+    for (const line of profile?.rpcRequestHeaders?.split(/\r?\n/) ?? []) {
+        if (!line.trim()) continue;
+        const split = line.indexOf(':');
+        if (split < 1) throw new Error('Invalid RPC header');
+        headers[line.slice(0, split).trim()] = line.slice(split + 1).trim();
+    }
+    return headers;
+}
+
+export default class Aria2Options {
+    static async profile(rpcUrl) {
+        const { ariaNgOptions } = await chrome.storage.local.get('ariaNgOptions');
+        return profileFor(ariaNgOptions, Utils.parseUrl(rpcUrl).rpcUrl);
+    }
+
+    static async getUriTaskOptions(rpcUrl) {
+        return taskDefaults(await this.profile(rpcUrl), 'capture');
+    }
+}

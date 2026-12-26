@@ -1,4 +1,13 @@
 {
+   "remindCaptureTipSetting": {
+      "message": "Сповіщати про перехоплення завантажень з інших розширень"
+   },
+   "unsupportedKeepAwake": {
+      "message": "Цей браузер не дозволяє запобігти переходу системи в режим сну."
+   },
+   "firefoxShortcutsHelp": {
+      "message": "Відкрийте about:addons, натисніть на шестірню та виберіть керування сполученнями клавіш розширень."
+   },
    "appName": {
       "message": "Aria2 Explorer"
    },
@@ -186,7 +195,7 @@
       "message": "Піктограма стану вимкнення перехоплення"
    },
    "WebUIOpenStyleStr": {
-      "message": "AriaNG відкрити в"
+      "message": "Aria2 Explorer відкрити в"
    },
    "WebUIOpenStyle1": {
       "message": "Спливаюче вікно"
@@ -201,7 +210,7 @@
       "message": "бічна панель"
    },
    "openWebUIStr": {
-      "message": "Відкрити AriaNG"
+      "message": "Відкрити Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "Запустіть Aria2"
@@ -213,7 +222,7 @@
       "message": "Хмарна синхронізація"
    },
    "configCloudSyncDes": {
-      "message": "Синхронізувати AriaNg та конфігурації розширення з поточним обліковим записом браузера"
+      "message": "Синхронізувати Aria2 Explorer та конфігурації розширення з поточним обліковим записом браузера"
    },
    "uploadConfigWarn": {
       "message": "Неправильні або порожні дані локальної конфігурації, продовжувати?"
@@ -263,9 +272,6 @@
    "Acknowledgment": {
       "message": "Підтвердження"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "Налаштування RPC змінилися. Синхронізувати ці зміни з AriaNG?"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "Завантаження через небезпечний протокол HTTP/WebSocket може потенційно викласти секретний ключ та файли cookie пов'язаного веб-сайту на відкритій мережі."
    },
@@ -275,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "Вам слід визначити, чи ви хочете видалити файли cookie пов'язаного веб-сайту при налаштуванні завантаження."
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "Здається, Aria2 Manager не встановлено, звертайтеся до каналу \"Alex Recommends\" для отримання додаткової інформації?"
+   "aria2ManagerHelp": {
+      "message": "Не вдалося запустити Aria2 Manager. Відкрити сторінку проєкту на GitHub?"
    },
    "ClearSettingsDes": {
       "message": "Підтверджувати вилучення всіх параметрів?"
@@ -383,8 +389,11 @@
    "invalidRule": {
       "message": "Хибне правило"
    },
+   "previewOnClick": {
+      "message": "Показувати попередній перегляд перед відкриттям вікна"
+   },
    "windowBlurClose": {
-      "message": "Закривати вікно AriaNg у разі втрати фокуса"
+      "message": "Закривати вікно Aria2 Explorer у разі втрати фокуса"
    },
    "unassigned": {
       "message": "Не призначено"

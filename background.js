@@ -28,8 +28,11 @@ function reconcile(changes) {
     const changed = (...keys) => !changes || keys.some(key => Object.hasOwn(changes, key));
     const tasks = [];
     if (changed('integration', 'iconOffStyle', 'fileSize')) tasks.push(capture.sync());
-    if (changed('monitorAria2', 'rpcList', 'monitorAll')) tasks.push(monitor.sync());
-    if (changed('webUIOpenStyle')) tasks.push(ui.syncAction());
+    const headers = options => [options, ...(options?.extendRpcServers ?? [])].map(item => item?.rpcRequestHeaders ?? '');
+    const profiles = changes?.ariaNgOptions;
+    if (changed('monitorAria2', 'rpcList', 'monitorAll') || (profiles &&
+        JSON.stringify(headers(profiles.oldValue)) !== JSON.stringify(headers(profiles.newValue)))) tasks.push(monitor.sync());
+    if (changed('webUIOpenStyle', 'previewOnClick')) tasks.push(ui.syncAction());
     if (changed('integration', 'checkClick', 'captureMagnet') && !chrome.extension.inIncognitoContext) {
         const sync = () => capture.syncClickChecker();
         scripts = scripts.then(sync, sync);

@@ -103,46 +103,138 @@ async function saveRpcInOptions(page, aria2, name) {
 }
 
 async function waitForTask(page, fileName) {
-    await poll(page, `AriaNg to list ${fileName}`,
-        name => [...document.querySelectorAll('.task-table .task-name, .task-table a')]
+    await poll(page, `manager to list ${fileName}`,
+        name => [...document.querySelectorAll('.ae-task__name')]
             .some(element => element.textContent.includes(name)), fileName);
 }
 
-const ARIANG_PAGES = [
-    { hash: '#!/new', ready: () => location.hash === '#!/new' && !!document.querySelector('#optionFilterGlobal') },
-    { hash: '#!/settings/ariang', ready: () => location.hash === '#!/settings/ariang'
-        && document.querySelectorAll('.settings-table .row').length > 10 },
-    { hash: '#!/settings/aria2/basic', ready: () => location.hash === '#!/settings/aria2/basic'
-        && document.querySelectorAll('.settings-table .row').length > 3 },
-    { hash: '#!/status', ready: version => location.hash === '#!/status' && document.body.innerText.includes(version) },
-];
-
-// Puppeteer's console and pageerror events do not fire for moz-extension pages, and AngularJS
-// captured console.error at startup, so both are wrapped in the page.
-async function recordPageErrors(page) {
-    await page.evaluate(() => {
-        window.e2ePageErrors = [];
-        const consoleError = console.error.bind(console);
-        console.error = (...args) => {
-            window.e2ePageErrors.push(args.map(String).join(' '));
-            consoleError(...args);
-        };
-        window.addEventListener('error', event => window.e2ePageErrors.push(event.message));
-        const log = angular.element(document.body).injector().get('$log');
-        const logError = log.error;
-        log.error = (...args) => {
-            window.e2ePageErrors.push(args.map(String).join(' '));
-            logError.apply(log, args);
-        };
-    });
+async function verifySettingsContrast(manager) {
+    for (const [colorModeId, theme] of ['light', 'dark'].entries()) {
+        await manager.evaluate(colorModeId => chrome.storage.local.set({ colorModeId }), colorModeId);
+        await poll(manager, `${theme} manager theme`, expected => document.documentElement.dataset.theme === expected, theme);
+        await manager.evaluate(async () => {
+            await Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished));
+            const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+            function luminance() {
+                const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+                const linear = c => c <= 10 ? c / 3294.6 : ((c / 255 + 0.055) / 1.055) ** 2.4;
+                return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+            }
+            for (const [selector, pseudo] of [['.ae-ss__key'], ['.ae-ss input[type=search]', '::placeholder']]) {
+                const element = document.querySelector(selector);
+                const style = getComputedStyle(element, pseudo);
+                ctx.clearRect(0, 0, 1, 1);
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'destination-over';
+                for (let node = element; node; node = node.parentElement) {
+                    ctx.fillStyle = getComputedStyle(node).backgroundColor;
+                    ctx.fillRect(0, 0, 1, 1);
+                }
+                const bg = luminance();
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.globalAlpha = Number(style.opacity);
+                ctx.fillStyle = style.color;
+                ctx.fillRect(0, 0, 1, 1);
+                const fg = luminance();
+                const contrast = (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+                if (contrast < 4.5) {
+                    throw new Error(`${document.documentElement.dataset.theme} ${selector}${pseudo ?? ''} contrast ${contrast.toFixed(2)} below 4.5`);
+                }
+            }
+        });
+    }
+    await manager.evaluate(() => chrome.storage.local.set({ colorModeId: 2 }));
+    console.log('ok   server option keys and search hints meet 4.5:1 contrast in both themes');
 }
 
-async function visitAriaNgPages(page, aria2Version) {
-    for (const { hash, ready } of ARIANG_PAGES) {
-        await page.evaluate(target => { location.hash = target; }, hash);
-        await poll(page, `AriaNg page ${hash} to render`, ready, aria2Version);
-        await page.screenshot({ path: path.join(ARTIFACTS_DIR, `ariang${hash.slice(2).replaceAll('/', '-')}.png`) });
+async function verifyPreview(options) {
+    const previewPath = 'ui/manager/index.html?preview=1';
+    await poll(options, 'the default toolbar preview', async expected =>
+        await chrome.action.getPopup({}) === expected, BASE_URL + '/' + previewPath);
+    await options.evaluate(async () => chrome.tabs.update((await chrome.tabs.getCurrent()).id, { active: true }));
+    await options.evaluate(() => {
+        const button = document.createElement('button');
+        button.id = 'open-preview';
+        button.textContent = 'Open preview';
+        button.style = 'position:fixed;top:10px;left:10px;z-index:9999';
+        button.onclick = () => chrome.action.openPopup();
+        document.body.append(button);
+    });
+    await options.click('#open-preview');
+    await poll(options, 'the native toolbar popup at its intended size', () => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        return view?.innerWidth === 416 && view.innerHeight === 488 &&
+            view.document.body.scrollWidth === 416 && view.document.body.scrollHeight === 488 &&
+            view.document.querySelectorAll('.ae-task').length >= 4 &&
+            view.document.querySelector('.ae-task__name')?.textContent === 'bravo-only.bin';
+    });
+    const popupCheck = await options.evaluate(() => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        const doc = view.document;
+        const filters = doc.querySelector('.compact .filters');
+        const tabs = doc.querySelector('.compact .filters .ae-tabs');
+        const tasks = doc.querySelector('.compact .tasks');
+        const rows = [...doc.querySelectorAll('.compact .ae-task')];
+        const mainStyle = view.getComputedStyle(rows[0].querySelector('.ae-task__main'));
+        const listRect = tasks.getBoundingClientRect();
+        const thirdRect = rows[2].getBoundingClientRect();
+        const fourthTitleRect = rows[3].querySelector('.ae-task__name').getBoundingClientRect();
+        return {
+            filtersBorderBottom: view.getComputedStyle(filters).borderBottomWidth,
+            tabsBorderBottomStyle: view.getComputedStyle(tabs).borderBottomStyle,
+            tabsBorderBottomWidth: parseFloat(view.getComputedStyle(tabs).borderBottomWidth),
+            padTop: mainStyle.paddingTop,
+            padBottom: mainStyle.paddingBottom,
+            thirdBottom: thirdRect.bottom,
+            listBottom: listRect.bottom,
+            fourthTitleTop: fourthTitleRect.top
+        };
+    });
+    if (popupCheck.filtersBorderBottom !== '0px' || popupCheck.tabsBorderBottomStyle !== 'solid' || popupCheck.tabsBorderBottomWidth <= 0) {
+        throw new Error(`Popup filter tabs did not render a single solid border: ${JSON.stringify(popupCheck)}`);
     }
+    if (popupCheck.padTop !== '13px' || popupCheck.padBottom !== '13px') {
+        throw new Error(`Popup compact rows expected 13px vertical padding: ${JSON.stringify(popupCheck)}`);
+    }
+    if (popupCheck.thirdBottom > popupCheck.listBottom + 2 || popupCheck.fourthTitleTop < popupCheck.listBottom - 1) {
+        throw new Error(`Popup did not cleanly fit three rows without slicing the fourth: ${JSON.stringify(popupCheck)}`);
+    }
+    await options.evaluate(() =>
+        chrome.extension.getViews({ type: 'popup' })[0].document.querySelector('footer [role=combobox]').click());
+    await poll(options, 'a server picker above the popup footer', () => {
+        const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
+        const menu = doc.querySelector('[role=listbox]')?.getBoundingClientRect();
+        return menu?.height > 0 && menu.top >= 0 && menu.bottom <= doc.querySelector('footer [role=combobox]').getBoundingClientRect().top
+            && doc.querySelector('[role=option][aria-selected=true]')?.textContent.trim() === 'Bravo';
+    });
+    await options.evaluate(() => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        view.document.querySelectorAll('[role=option]')[1].click();
+        view.document.querySelector('[data-tab-id=waiting]').click();
+    });
+    await poll(options, 'the other server in the preview', () =>
+        chrome.extension.getViews({ type: 'popup' })[0]?.document.querySelector('.ae-task__name')?.textContent === 'alpha-only.bin');
+    await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.querySelector('.add').click());
+    await poll(options, 'inline preview editor on the selected server', () => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        const doc = view?.document;
+        return view?.location.hash === '#!/new' && doc.querySelector('textarea[name=urls]') === doc.activeElement &&
+            doc.querySelector('.ae-server__name')?.textContent === 'Alpha' &&
+            doc.body.scrollWidth === 416 && doc.body.scrollHeight === 488 &&
+            doc.querySelector('#start').getBoundingClientRect().bottom <= view.innerHeight;
+    });
+    await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.querySelector('.form-actions button').click());
+    await poll(options, 'cancel returns to the original queue inside the popup', () => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        return view?.location.hash === '#!/waiting' && view.document.querySelector('.ae-task__name')?.textContent === 'alpha-only.bin';
+    });
+    console.log('ok   preview creates tasks inline and returns to the same server and queue');
+    await options.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.querySelector('#expand').click());
+    await poll(options, 'a manager window showing the same queue and server', () =>
+        chrome.extension.getViews().some(view => view.location.hash === '#!/waiting' &&
+            view.document.querySelector('aside .ae-server__name')?.textContent === 'Alpha' &&
+            view.document.querySelector('.ae-task__name')?.textContent === 'alpha-only.bin'));
+    console.log('ok   preview expands to the selected server and queue');
 }
 
 async function verifyConfirmation(browser, options, alpha) {
@@ -170,17 +262,17 @@ async function verifyConfirmation(browser, options, alpha) {
         await page.goto(new URL(url).origin);
         await page.click('a');
         await poll(options, 'the matched RPC and original URL', target => {
-            const view = chrome.extension.getViews().find(view => view.location.search.startsWith('?confirm='));
+            const view = chrome.extension.getViews().find(view => view.document.querySelector('textarea[name=urls]')?.value === target);
             const input = view?.document.querySelector('textarea[name=urls]');
             return input?.value === target &&
-                view.angular.element(view.document.body).injector().get('ariaNgSettingService').getCurrentRpcDisplayName() === 'Alpha';
+                view.document.querySelector('.ae-server__name').textContent === 'Alpha';
         }, url);
         const id = await poll(options, 'retained browser history before submission', async url =>
             (await chrome.downloads.search({ url }))[0]?.id, url);
-        await options.evaluate(() => {
-            const view = chrome.extension.getViews().find(view => view.location.search.startsWith('?confirm='));
-            view.document.querySelector('a[ng-click="startDownload(true)"]').click();
-        });
+        await options.evaluate(target => {
+            const view = chrome.extension.getViews().find(view => view.document.querySelector('textarea[name=urls]')?.value === target);
+            view.document.querySelector('#later').click();
+        }, url);
         await poll(options, 'history removal after successful handoff', async id =>
             !(await chrome.downloads.search({ id })).length, id);
         const tasks = await alpha.call('aria2.tellWaiting', [0, 100]);
@@ -194,10 +286,159 @@ async function verifyConfirmation(browser, options, alpha) {
             throw new Error('Confirmed task did not retain the browser headers and referrer');
         }
         console.log('ok   confirmation submits to the matching RPC before erasing Firefox history');
+
+        const changed = new URL('/changed.iso', url).href;
+        await options.evaluate(async origin => {
+            const tab = (await chrome.tabs.query({})).find(t => t.url.startsWith(origin));
+            await chrome.tabs.update(tab.id, { active: true });
+        }, new URL(url).origin);
+        await page.click('a');
+        await poll(options, 'a second confirmation', target => chrome.extension.getViews().some(view =>
+            view.document.querySelector('textarea[name=urls]')?.value === target), url);
+        await options.evaluate(({ url, changed }) => {
+            const view = chrome.extension.getViews().find(view => view.document.querySelector('textarea[name=urls]')?.value === url);
+            const input = view.document.querySelector('textarea[name=urls]');
+            input.value = changed;
+            input.dispatchEvent(new view.Event('input', { bubbles: true }));
+            view.document.querySelector('#later').click();
+        }, { url, changed });
+        await poll(options, 'the edited link in the queue', () =>
+            chrome.extension.getViews().some(view => view.location.hash === '#!/waiting' &&
+                view.document.querySelectorAll('.ae-task__name').length >= 3));
+        const queue = await alpha.call('aria2.tellWaiting', [0, 100]);
+        const edited = queue.find(task => task.files[0].uris.some(uri => uri.uri === changed));
+        if (!edited) throw new Error('Edited URL did not reach aria2');
+        const editedOptions = await alpha.call('aria2.getOption', [edited.gid]);
+        if (editedOptions.header || editedOptions.referer) throw new Error('Edited URL retained HTTP metadata');
+        if (!await options.evaluate(async url => (await chrome.downloads.search({ url })).length, url)) {
+            throw new Error('Edited URL erased the original history entry');
+        }
+        console.log('ok   edited links omit captured headers and retain the original download history');
     } finally {
         await page.close();
         source.closeAllConnections();
         source.close();
+    }
+}
+
+async function verifyLargeQueue(browser, server) {
+    const page = await browser.newPage();
+    try {
+        for (let batch = 0; batch < 12; batch++) {
+            await Promise.all(Array.from({ length: 20 }, (_, i) => addPausedTask(server, `stress-${batch * 20 + i}.bin`)));
+        }
+        const queue = await server.call('aria2.tellWaiting', [0, 500, ['gid', 'files']]);
+        const name = task => path.basename(task.files[0].path || task.files[0].uris[0].uri);
+        const last = name(queue.at(-1));
+        await openExtensionPage(page, 'ui/manager/index.html#!/waiting');
+        await waitForTask(page, name(queue[0]));
+        const rows = await page.$$eval('.ae-task', tasks => tasks.length);
+        if (rows >= 80) throw new Error(`Too many task rows rendered at once: ${rows}`);
+        await page.type('header input[type=search]', last);
+        await waitForTask(page, last);
+        await page.click('header .search .ae-input-wrap__clear');
+        await waitForTask(page, name(queue[0]));
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        await waitForTask(page, last);
+        await page.keyboard.press('g');
+        await poll(page, 'jump field', () =>
+            document.activeElement instanceof HTMLInputElement && document.activeElement.type !== 'search');
+        await page.keyboard.down('Control');
+        await page.keyboard.press('a');
+        await page.keyboard.up('Control');
+        await page.keyboard.type('135');
+        await page.keyboard.press('Enter');
+        await poll(page, 'task at position 135 visible after jump', expected =>
+            [...document.querySelectorAll('.ae-task__name')].some(node => {
+                const rect = node.getBoundingClientRect();
+                return node.textContent === expected && rect.top >= 0 && rect.bottom <= innerHeight;
+            }), name(queue[134]));
+        await page.keyboard.down('Control');
+        await page.keyboard.press('a');
+        await page.keyboard.up('Control');
+        await poll(page, 'only on-screen rows selected after jumping', () => {
+            const checked = document.querySelectorAll('.ae-task input:checked:enabled');
+            return checked.length > 0 && checked.length < document.querySelectorAll('.ae-task').length &&
+                !!document.querySelector('[data-index="134"] input:checked');
+        });
+        await page.keyboard.press('Escape');
+        await poll(page, 'queue position preserved after leaving selection', () =>
+            !!document.querySelector('[data-index="134"] .ae-task__actions button:nth-child(2):enabled'));
+        await page.evaluate(() => {
+            const row = document.querySelector('[data-index="134"]');
+            row.querySelector('.ae-task__actions button:nth-child(2)').click();
+        });
+        await poll(page, 'move-up to use the absolute queue position', expected =>
+            document.querySelector('[data-index="133"] .ae-task__name')?.textContent === expected, name(queue[134]));
+        const [moved] = await server.call('aria2.tellWaiting', [133, 1, ['gid']]);
+        if (moved.gid !== queue[134].gid) throw new Error('Moved the wrong queue entry');
+        console.log('ok   large queues support full search, virtual scrolling, indexed navigation and reordering');
+    } finally {
+        await page.close();
+    }
+}
+
+async function verifyGallery(browser, managerRail) {
+    const port = await freePort();
+    const viteBin = path.join(ROOT, 'frontend/node_modules/vite/bin/vite.js');
+    const server = spawn(process.execPath, [viteBin, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+        cwd: path.join(ROOT, 'frontend'),
+        stdio: 'ignore'
+    });
+    const url = `http://127.0.0.1:${port}/components.html`;
+    const page = await browser.newPage();
+    try {
+        for (let attempt = 0; ; attempt++) {
+            try {
+                const res = await fetch(url);
+                if (res.ok) break;
+            } catch {}
+            if (attempt > 60) throw new Error('timed out waiting for gallery dev server');
+            await new Promise(resolve => setTimeout(resolve, 150));
+        }
+        await page.setViewport({ width: 960, height: 800 });
+        await page.goto(url, { waitUntil: 'networkidle0' });
+        await poll(page, 'the gallery sidebar', () => !!document.querySelector('.sidebar'));
+        const styles = await page.evaluate(() => {
+            const sidebar = document.querySelector('.sidebar');
+            const paper = document.querySelector('.paper');
+            const ground = document.querySelector('.ae-ground');
+            const icon = document.querySelector('.sidebar .ae-nav svg.lucide');
+            const stamps = [...document.querySelectorAll('.ae-stamp__ext')].map(el => el.textContent.trim());
+            const s = getComputedStyle(sidebar);
+            return {
+                bgMatchesPaper: s.backgroundColor === getComputedStyle(paper).backgroundColor,
+                bgDiffersFromGround: s.backgroundColor !== getComputedStyle(ground).backgroundColor,
+                solidBorders: [s.borderTopStyle, s.borderRightStyle, s.borderBottomStyle, s.borderLeftStyle].every(v => v === 'solid'),
+                padLeft: s.paddingLeft,
+                padRight: s.paddingRight,
+                strokeWidth: getComputedStyle(icon).strokeWidth,
+                stamps
+            };
+        });
+        if (!styles.bgMatchesPaper || !styles.bgDiffersFromGround || !styles.solidBorders ||
+            styles.padLeft !== styles.padRight || styles.padLeft !== managerRail.padLeft) {
+            throw new Error(`Gallery sidebar did not match manager paper rail: ${JSON.stringify(styles)}`);
+        }
+        if (styles.strokeWidth !== managerRail.strokeWidth) {
+            throw new Error(`Gallery Lucide stroke-width (${styles.strokeWidth}) differed from manager (${managerRail.strokeWidth})`);
+        }
+        if (!styles.stamps.includes('TORR') || styles.stamps.some(tag => tag.length > 4)) {
+            throw new Error(`Gallery FileStamp tags exceeded 4 characters: ${JSON.stringify(styles.stamps)}`);
+        }
+        await page.click('[role="switch"]');
+        await poll(page, 'compact task row in gallery', () => !!document.querySelector('.ae-task--compact .ae-task__main'));
+        const compactPad = await page.evaluate(() => {
+            const s = getComputedStyle(document.querySelector('.ae-task--compact .ae-task__main'));
+            return { top: s.paddingTop, bottom: s.paddingBottom };
+        });
+        if (compactPad.top !== '10px' || compactPad.bottom !== '10px') {
+            throw new Error(`Gallery compact row padding expected 10px: ${JSON.stringify(compactPad)}`);
+        }
+        console.log('ok   gallery sidebar surface, icon stroke width, file stamps and compact row padding match contracts');
+    } finally {
+        await page.close();
+        server.kill();
     }
 }
 
@@ -218,7 +459,7 @@ async function main() {
             'browser.download.alwaysOpenPanel': false,
         },
     });
-    let ariaNg;
+    let manager;
     try {
         const alphaGid = await addPausedTask(alpha, 'alpha-only.bin');
         const bravoGid = await addPausedTask(bravo, 'bravo-only.bin');
@@ -226,45 +467,265 @@ async function main() {
         await browser.installExtension(EXTENSION_DIR);
         const options = await browser.newPage();
         await openExtensionPage(options, 'options.html');
+        await poll(options, 'localized extension settings', () =>
+            !!document.querySelector('#rpcUrl-0') && !!document.querySelector('#colorModeLabel')?.textContent &&
+            !document.body.innerText.includes('__MSG_'));
+        for (const mode of [0, 1, 2]) {
+            await options.click('#colorMode');
+            await poll(options, 'theme switch on the options page', async expected =>
+                (await chrome.storage.local.get('colorModeId')).colorModeId === expected &&
+                document.documentElement.classList.contains('dark-mode') ===
+                    (expected === 1 || (expected === 2 && matchMedia('(prefers-color-scheme: dark)').matches)), mode);
+        }
+        await options.click('a[href="#filters"]');
+        await poll(options, 'visible filters', () => !document.querySelector('#filters').hidden);
+        await options.type('#allowedSites', 'example.org');
+        await options.click('#save');
+        await poll(options, 'saved site filter', async () =>
+            (await chrome.storage.local.get('allowedSites')).allowedSites?.[0] === 'example.org');
+        await options.$eval('#allowedSites', area => {
+            area.value = '';
+            area.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await options.click('#save');
+        await poll(options, 'cleared site filter', async () =>
+            (await chrome.storage.local.get('allowedSites')).allowedSites?.length === 0);
+        await options.click('a[href="#general"]');
+        await poll(options, 'visible general settings', () => !document.querySelector('#general').hidden);
+        console.log('ok   extension settings localize, switch themes and persist filter edits');
         await saveRpcInOptions(options, alpha, 'Alpha');
 
-        ariaNg = await browser.newPage();
-        await openExtensionPage(ariaNg, 'ui/ariang/index.html#!/waiting');
-        await waitForTask(ariaNg, 'alpha-only.bin');
-        console.log('ok   AriaNg shows the task of the RPC server saved in options (alpha)');
-
+        manager = await browser.newPage();
+        await openExtensionPage(manager, 'ui/manager/index.html#!/waiting');
+        await waitForTask(manager, 'alpha-only.bin');
+        await manager.evaluate(() => {
+            window.e2ePageErrors = [];
+            window.addEventListener('error', event => window.e2ePageErrors.push(event.message));
+            window.addEventListener('unhandledrejection', () => window.e2ePageErrors.push('Unhandled rejection'));
+        });
         await saveRpcInOptions(options, bravo, 'Bravo');
-        await waitForTask(ariaNg, 'bravo-only.bin');
-        console.log('ok   an already open AriaNg follows the RPC server re-saved in options (bravo)');
+        await waitForTask(manager, 'bravo-only.bin');
+        const railCheck = await manager.evaluate(() => {
+            const aside = document.querySelector('aside');
+            const tasks = document.querySelector('.tasks');
+            const ground = document.querySelector('.ae-ground');
+            const icon = document.querySelector('aside .ae-nav svg.lucide');
+            const s = getComputedStyle(aside);
+            return {
+                bgMatchesPaper: s.backgroundColor === getComputedStyle(tasks).backgroundColor,
+                bgDiffersFromGround: s.backgroundColor !== getComputedStyle(ground).backgroundColor,
+                borderRightStyle: s.borderRightStyle,
+                padLeft: s.paddingLeft,
+                padRight: s.paddingRight,
+                strokeWidth: getComputedStyle(icon).strokeWidth
+            };
+        });
+        if (!railCheck.bgMatchesPaper || !railCheck.bgDiffersFromGround || railCheck.borderRightStyle !== 'solid' || railCheck.padLeft !== '16px' || railCheck.padRight !== '16px') {
+            throw new Error(`Manager sidebar styling drifted: ${JSON.stringify(railCheck)}`);
+        }
+        if (railCheck.strokeWidth !== '2px' && railCheck.strokeWidth !== '2') {
+            throw new Error(`Manager Lucide stroke-width drifted: ${railCheck.strokeWidth}`);
+        }
+        await manager.type('header .search input', 'no-such-task');
+        await poll(manager, 'manager search filter and clear button', () =>
+            document.querySelectorAll('.ae-task').length === 0 && !!document.querySelector('header .search .ae-input-wrap__clear'));
+        await manager.click('header .search .ae-input-wrap__clear');
+        await waitForTask(manager, 'bravo-only.bin');
+        console.log('ok   manager follows the RPC server saved in options, preserves sidebar tokens and clears search');
 
-        const linkSelector = 'a[data-e2e-detail-link]';
-        const href = await poll(ariaNg, 'a clickable task detail link', gid => {
-            const link = [...document.querySelectorAll(`a[href*="task/detail/${gid}"]`)].find(anchor => {
-                const rect = anchor.getBoundingClientRect();
-                return anchor.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-            });
-            link?.setAttribute('data-e2e-detail-link', '');
-            return link?.getAttribute('href');
-        }, bravoGid);
-        if (!href.startsWith('#!/task/detail/')) throw new Error(`detail link was rewritten to ${href}`);
-        await ariaNg.click(linkSelector);
-        await poll(ariaNg, 'the task detail page',
-            gid => location.hash === `#!/task/detail/${gid}`
-                && document.body.innerText.includes('http://127.0.0.1:9/bravo-only.bin'), bravoGid);
-        await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'task-detail.png') });
-        console.log(`ok   task detail opens at ${await ariaNg.evaluate(() => location.href)}`);
+        await manager.focus('.ae-task__main');
+        await manager.keyboard.down('Control');
+        await manager.keyboard.press('a');
+        await manager.keyboard.up('Control');
+        await poll(manager, 'selected visible tasks', () =>
+            document.querySelectorAll('.ae-task input:checked').length === 1);
+        await manager.keyboard.press('Delete');
+        await poll(manager, 'removal confirmation', () => !!document.querySelector('dialog[open]'));
+        await manager.keyboard.press('Escape');
+        await poll(manager, 'cancelled removal', () => !document.querySelector('dialog[open]'));
+        await manager.keyboard.press('Escape');
+        await poll(manager, 'exit selection mode', () => !document.querySelector('.ae-tt--selecting'));
+        await manager.keyboard.press('/');
+        await poll(manager, 'search shortcut', () => document.activeElement.matches('header input[type=search]'));
+        console.log('ok   list shortcuts select tasks, cancel removal and focus search');
 
-        const { version: aria2Version } = await bravo.call('aria2.getVersion');
-        await recordPageErrors(ariaNg);
-        await visitAriaNgPages(ariaNg, aria2Version);
-        await ariaNg.evaluate(() => { location.hash = '#!/new'; });
+        await manager.click('.ae-task__main');
+        await poll(manager, 'the task detail page', gid => location.hash === '#!/task/detail/' + gid &&
+            document.querySelector('.detail h2')?.textContent === 'bravo-only.bin', bravoGid);
+        const detailCheck = await manager.evaluate(() => {
+            const detail = document.querySelector('.detail');
+            const bar = detail.querySelector('[role="progressbar"]');
+            const badge = detail.querySelector('.ae-status');
+            const stats = detail.querySelector('.stats').textContent;
+            const seg = detail.querySelector('[role="radiogroup"]');
+            const fileSize = detail.querySelector('.file small')?.textContent?.trim();
+            return {
+                pausedBadge: badge?.classList.contains('ae-status--paused'),
+                pausedBar: bar?.classList.contains('ae-progress--paused'),
+                indeterminateBar: bar?.classList.contains('ae-progress--indeterminate'),
+                ariaValueNow: bar?.getAttribute('aria-valuenow'),
+                hasFakeZeroPercent: stats.includes('0.0%'),
+                fileSize,
+                segFitsContent: seg.getBoundingClientRect().width < bar.getBoundingClientRect().width - 40
+            };
+        });
+        if (!detailCheck.pausedBadge || !detailCheck.pausedBar || !detailCheck.indeterminateBar ||
+            detailCheck.ariaValueNow !== null || detailCheck.hasFakeZeroPercent ||
+            detailCheck.fileSize !== '0 B' || !detailCheck.segFitsContent) {
+            throw new Error(`Task detail status/progress/segments contract failed: ${JSON.stringify(detailCheck)}`);
+        }
+        await manager.screenshot({ path: path.join(ARTIFACTS_DIR, 'task-detail.png') });
+        await manager.click('.detail [role=radio]:last-child');
+        const limit = '.detail input[name=max-download-limit]';
+        await poll(manager, 'editable task limit', selector => !!document.querySelector(selector + ':enabled'), limit);
+        await manager.$eval(limit, field => {
+            field.value = '45K';
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        const { version } = await bravo.call('aria2.getVersion');
+        await manager.evaluate(() => {
+            document.querySelector('.detail form button[type=submit]').click();
+            location.hash = '#!/settings';
+        });
+        await poll(manager, 'server options after immediately leaving task settings', version =>
+            !!document.querySelector('input[name=dir]') && document.body.innerText.includes(version), version);
+        if ((await bravo.call('aria2.getOption', [bravoGid]))['max-download-limit'] !== '46080') {
+            throw new Error('Task limit was not applied');
+        }
+        console.log('ok   task option edits survive immediate navigation to server settings');
+        await poll(manager, 'grouped server options', () =>
+            document.querySelectorAll('.ae-ss [role=tab]').length === 8 && !document.querySelector('input[name=split]'));
+        await verifySettingsContrast(manager);
+        await manager.click('.ae-ss__version--btn');
+        await poll(manager, 'server information without path or credentials', port =>
+            document.querySelector('.ae-ss__info-endpoint')?.textContent === 'http://localhost:' + port &&
+            !!document.querySelector('.ae-ss__feature'), bravo.port);
+        await manager.click('.ae-ss__version--btn');
+        await manager.evaluate(() => document.querySelectorAll('.ae-ss [role=tab]')[4].click());
+        await poll(manager, 'BitTorrent settings', () => !!document.querySelector('input[name=seed-ratio]'));
+        await manager.evaluate(() => {
+            const sidebar = document.createElement('iframe');
+            sidebar.id = 'test-sidebar';
+            sidebar.src = location.href;
+            sidebar.style = 'position:fixed;inset:0;width:960px;height:640px;border:0';
+            document.body.append(sidebar);
+        });
+        await poll(manager, 'sidebar categories', () =>
+            document.querySelector('#test-sidebar').contentDocument.querySelectorAll('.ae-ss [role=tab]').length === 8);
+        await manager.evaluate(() => {
+            const sidebar = document.querySelector('#test-sidebar');
+            sidebar.contentDocument.querySelectorAll('.ae-ss [role=tab]')[4].click();
+            sidebar.style.width = '340px';
+        });
+        await poll(manager, 'active category fully visible in a narrow sidebar', () => {
+            const doc = document.querySelector('#test-sidebar').contentDocument;
+            const nav = doc.querySelector('.ae-ss [role=tablist]');
+            const bounds = nav.getBoundingClientRect();
+            const tab = nav.querySelector('[aria-selected=true]').getBoundingClientRect();
+            const fade = parseFloat(doc.defaultView.getComputedStyle(nav.parentElement, '::after').width);
+            return !!doc.querySelector('input[name=seed-ratio]') && bounds.width <= 340 &&
+                tab.left >= bounds.left + fade && tab.right <= bounds.right - fade;
+        });
+        await manager.evaluate(() => document.querySelector('#test-sidebar').remove());
+        await manager.evaluate(() => window.scrollTo(0, 700));
+        await poll(manager, 'sticky server controls and categories', () =>
+            window.scrollY > 300 && ['.ae-ss__version--btn', '.ae-ss input[type=search]', '.ae-ss [role=tab][aria-selected=true]']
+                .every(selector => {
+                    const control = document.querySelector(selector);
+                    const rect = control.getBoundingClientRect();
+                    return rect.top >= 0 && rect.bottom <= innerHeight &&
+                        control.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+                }));
+        await manager.evaluate(() => document.querySelector('.ae-ss [role=tab]').click());
+        await poll(manager, 'top of general settings after switching category', () => {
+            const first = document.querySelector('input[name=dir]')?.getBoundingClientRect();
+            return first && first.top > document.querySelector('.ae-ss input[type=search]').getBoundingClientRect().bottom &&
+                first.bottom < innerHeight;
+        });
+        console.log('ok   settings toolbar and categories remain usable while scrolling');
+        await manager.type('.ae-ss input[type=search]', 'split');
+        await poll(manager, 'search results from other categories', () =>
+            !!document.querySelector('input[name=split]') && !document.querySelector('input[name=dir]'));
+        await manager.$eval('input[name=split]', input => {
+            input.value = '7';
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await manager.click('.ae-ss .ae-input-wrap__clear');
+        await poll(manager, 'settings search returns to the current category', () =>
+            !!document.querySelector('input[name=dir]') && !document.querySelector('input[name=split]'));
+        await manager.focus('.ae-ss [role=tab][aria-selected=true]');
+        await manager.keyboard.press('ArrowRight');
+        await poll(manager, 'pending connection change', () => document.querySelector('input[name=split]')?.value === '7');
+        await manager.focus('input[name=stream-piece-selector] + [role=combobox]');
+        await manager.keyboard.press('Enter');
+        await poll(manager, 'styled selection menu', () => !!document.querySelector('[role=listbox] [role=option]'));
+        await manager.keyboard.press('Escape');
+        await poll(manager, 'closed menu with focus restored', () =>
+            !document.querySelector('[role=listbox]') && document.activeElement.matches('[role=combobox]'));
+        await manager.keyboard.press('Enter');
+        await manager.keyboard.press('End');
+        await manager.keyboard.press('Enter');
+        await poll(manager, 'new piece selector', () => document.querySelector('input[name=stream-piece-selector]').value === 'geom');
+        await manager.focus('.ae-ss input[type=search]');
+        await manager.keyboard.press('Enter');
+        if (!await manager.$('.ae-ss__pending') || (await bravo.call('aria2.getGlobalOption')).split === '7') {
+            throw new Error('Search submitted pending settings');
+        }
+        await manager.click('form button[type=submit]');
+        await poll(manager, 'applied changes', () => !document.querySelector('.ae-ss__pending'));
+        const applied = await bravo.call('aria2.getGlobalOption');
+        if (applied.split !== '7' || applied['stream-piece-selector'] !== 'geom' || (await alpha.call('aria2.getGlobalOption')).split === '7') {
+            throw new Error('Settings were not applied to the selected server');
+        }
+        console.log('ok   settings preserve edits across search and category changes and apply to the selected server');
+        await poll(manager, 'one save updates both aria2 and the matching browser settings', async () => {
+            const { ariaNgOptions } = await chrome.storage.local.get('ariaNgOptions');
+            return ariaNgOptions.rpcOptions.split === '7' && ariaNgOptions.rpcOptions['stream-piece-selector'] === 'geom' &&
+                ariaNgOptions.saveRpcOptions && Object.keys(ariaNgOptions.rpcOptions).length === 2 &&
+                !!document.querySelector('[data-remember]:enabled') && !document.querySelector('dialog[open]');
+        });
+        console.log('ok   one click saves accepted edits for the selected server without a dialog');
+        await manager.evaluate(() => { location.hash = '#!/all'; });
+        await poll(manager, 'global speed limits', () => !!document.querySelector('[data-limits]:enabled'));
+        await manager.click('[data-limits]');
+        const quickLimit = 'dialog[open] input[name=max-overall-download-limit]:enabled';
+        await poll(manager, 'download limit input', selector => !!document.querySelector(selector), quickLimit);
+        await manager.$eval(quickLimit, field => {
+            field.value = '2M';
+            field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        await manager.click('dialog[open] button[type=submit]');
+        await poll(manager, 'saved speed limit', async () => {
+            const { ariaNgOptions } = await chrome.storage.local.get('ariaNgOptions');
+            return !document.querySelector('dialog[open]') &&
+                ariaNgOptions.rpcOptions['max-overall-download-limit'] === '2097152' && ariaNgOptions.rpcOptions.split === '7';
+        });
+        if ((await bravo.call('aria2.getGlobalOption'))['max-overall-download-limit'] !== '2097152') {
+            throw new Error('Quick speed limit was not applied');
+        }
+        console.log('ok   quick limits share per-server settings and preserve previous edits');
+        await manager.evaluate(() => { location.hash = '#!/new'; });
         const urls = 'textarea[name="urls"]';
         const draft = 'https://example.org/draft.zip';
-        await poll(ariaNg, 'the new task form', selector => !!document.querySelector(selector), urls);
-        await ariaNg.type(urls, draft);
+        await poll(manager, 'the new task form', selector => !!document.querySelector(selector), urls);
+        await manager.type(urls, draft);
+        const toggle = 'form button[aria-expanded]';
+        await manager.click(toggle);
+        for (const [field, invalid] of [['input[type=number]', '65'], ['input[pattern]', '2X']]) {
+            await manager.type(field, invalid);
+            await manager.click(toggle);
+            await manager.click('#later');
+            await poll(manager, 'invalid download option after collapse', selector =>
+                document.querySelector('form [role=alert]') && document.querySelector(selector)?.validity.valid === false, field);
+            await manager.$eval(field, input => {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+        }
+        console.log('ok   collapsed download options still reject invalid connections and speed limits');
         await saveRpcInOptions(options, alpha, 'Alpha');
-        await poll(ariaNg, 'a manual reload action', () => !!document.querySelector('.ui-notification .close-notification'));
-        if (await ariaNg.$eval(urls, input => input.value) !== draft) throw new Error('RPC change lost the draft');
+        await poll(manager, 'a manual reload action', () => !!document.querySelector('.banner button'));
+        if (await manager.$eval(urls, input => input.value) !== draft) throw new Error('RPC change lost the draft');
         await saveRpcInOptions(options, bravo, 'Bravo');
         console.log('ok   RPC changes preserve new task input and offer a manual reload');
 
@@ -300,14 +761,20 @@ async function main() {
             (await chrome.tabs.query({})).some(tab => tab.url.includes('?rpc=')));
         const detail = (await browser.pages()).find(page => !pages.includes(page));
         await poll(detail, 'a notification to show the secondary server task', gid =>
-            location.hash === '#!/task/detail/' + gid && document.body.innerText.includes('http://127.0.0.1:9/alpha-only.bin'), alphaGid);
-        if (await ariaNg.$eval(urls, input => input.value) !== draft) throw new Error('Notification lost the draft');
+            location.hash === '#!/task/detail/' + gid && document.querySelector('.detail h2')?.textContent === 'alpha-only.bin', alphaGid);
+        if (await manager.$eval(urls, input => input.value) !== draft) throw new Error('Notification lost the draft');
         if (await options.evaluate(() => JSON.parse(localStorage.getItem('AriaNg.Options')).rpcAlias) !== 'Bravo') {
             throw new Error('Notification changed the default server');
         }
         console.log('ok   notification opens a secondary server task without changing the default or the draft');
 
+        await addPausedTask(bravo, 'bravo-two.bin');
+        await addPausedTask(bravo, 'bravo-three.bin');
+        await addPausedTask(bravo, 'bravo-four.bin');
+        await verifyPreview(options);
+        await verifyGallery(browser, railCheck);
         await verifyConfirmation(browser, options, alpha);
+        await verifyLargeQueue(browser, bravo);
         await options.evaluate(() => {
             document.getElementById('removeRpc-1').click();
             document.getElementById('save').click();
@@ -316,30 +783,16 @@ async function main() {
             document.querySelector('#status.success') && !JSON.parse(localStorage.getItem('AriaNg.Options')).extendRpcServers.length);
         await detail.evaluate(() => location.reload());
         await poll(detail, 'an explicit error for the removed server', () =>
-            document.body.innerText.includes(chrome.i18n.getMessage('taskRpcError')));
+            !!document.querySelector('.offline'));
         await detail.close();
         console.log('ok   an obsolete notification reports a missing server');
 
-        const pageErrors = await ariaNg.evaluate(() => window.e2ePageErrors);
-        if (pageErrors.length) throw new Error(`AriaNg reported errors:\n${pageErrors.join('\n')}`);
-        console.log('ok   AriaNg pages render without script errors');
+        const pageErrors = await manager.evaluate(() => window.e2ePageErrors);
+        if (pageErrors.length) throw new Error(`Manager reported errors:\n${pageErrors.join('\n')}`);
+        console.log('ok   Manager pages render without script errors');
 
-        await options.evaluate(() => chrome.storage.local.set({ webUIOpenStyle: 'popup' }));
-        const popupUrl = await poll(options, 'the toolbar popup to point at the popup page',
-            expected => chrome.action.getPopup({}).then(url => url === expected && url), `${BASE_URL}/ui/popup.html`);
-        await openExtensionPage(ariaNg, `${popupUrl.slice(BASE_URL.length + 1)}#!/task/detail/${bravoGid}`);
-        const frameSize = await poll(ariaNg, 'the popup to show the task detail', gid => {
-            const frame = document.getElementById('ariang');
-            const view = frame?.contentWindow;
-            return view?.location.hash === `#!/task/detail/${gid}`
-                && view.document.body.innerText.includes('http://127.0.0.1:9/bravo-only.bin')
-                && `${frame.offsetWidth}x${frame.offsetHeight}`;
-        }, bravoGid);
-        if (frameSize !== '790x580') throw new Error(`popup frame is ${frameSize}`);
-        await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'popup-task-detail.png') });
-        console.log('ok   the toolbar popup opens AriaNg at the requested task');
     } catch (error) {
-        if (ariaNg) await ariaNg.screenshot({ path: path.join(ARTIFACTS_DIR, 'failure.png') }).catch(() => {});
+        if (manager) await manager.screenshot({ path: path.join(ARTIFACTS_DIR, 'failure.png') }).catch(() => {});
         throw error;
     } finally {
         await browser.close();

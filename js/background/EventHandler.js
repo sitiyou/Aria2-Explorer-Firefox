@@ -1,3 +1,4 @@
+import { popupPage } from './UIManager.js';
 import Utils from '../utils.js';
 import { reportError } from '../logger.js';
 
@@ -54,6 +55,15 @@ export class EventHandler {
                 capture.recordClick(sender.tab?.id, message.data?.altKeyPressed);
                 return false;
             }
+            if (message?.type === 'EXPAND_MANAGER') {
+                if (sender.url?.split('#')[0] !== chrome.runtime.getURL(popupPage)) return false;
+                this.#run(() => this.ui.expand(message.data, sender.tab?.incognito ?? message.data.incognito))
+                    .then(() => respond({ success: true }), error => {
+                        reportError('Opening the task manager failed', error);
+                        respond({ success: false });
+                    });
+                return true;
+            }
             if (!['DOWNLOAD', 'EXPORT_ALL', 'DOWNLOAD_VIA_BROWSER', 'QUERY_WINDOW_STATE'].includes(message?.type)) {
                 return false;
             }
@@ -98,6 +108,7 @@ export class EventHandler {
         } else {
             item.incognito = incognito;
             item.cookieStoreId = tab?.cookieStoreId;
+            item.topLevelUrl = tab?.url;
             item.tabId = tab?.id;
             item.windowId = tab?.windowId;
         }

@@ -1,0 +1,109 @@
+* { box-sizing: border-box }
+body, h1, h2, p, fieldset { margin: 0 }
+body { background: var(--ae-ground) }
+h1 { margin-right: auto; font-size: 24px; font-weight: 680; letter-spacing: -.03em }
+h2 { font-size: 18px; font-weight: 650 }
+p { color: var(--ae-ink-muted); line-height: 1.6 }
+svg { flex: none }
+header, .actions, footer, .tools, .stats, .file, .section-head, .form-actions, .mobile-bar {
+    display: flex; align-items: center; gap: 8px;
+}
+.shell { display: grid; grid-template-columns: 224px minmax(0,1fr); min-height: 100dvh; container: manager / inline-size }
+.shell > aside { position: sticky; top: 0; height: 100dvh; overflow: auto }
+aside .ae-brand { margin-inline: 5px }
+.side-foot { margin-top: auto; padding-top: 15px; border-top: 1px dashed var(--ae-stitch) }
+.slim { display: none }
+.workspace { padding: 26px clamp(21px, 3.3vw, 55px) 36px; max-width: 1260px; width: 100%; min-width: 0; margin-inline: auto }
+header { gap: 13px; margin-bottom: 20px }
+header .ae-input-wrap.search { width: min(38%,275px) }
+.tools { gap: 4px; color: var(--ae-ink-muted); font-size: 13px; min-height: 52px; margin-top: 5px }
+.tools > span { margin-right: auto }
+.tasks, .panel { background: var(--ae-paper); border: 1.5px solid var(--ae-edge); box-shadow: var(--ae-shadow-sheet); border-radius: var(--ae-radius-lg); overflow: hidden }
+.tasks:not(:has(.ae-task, .ae-vlist)) { margin-top: 16px; min-height: 270px; display: grid; align-content: center }
+.ae-task--jumped { background-color: var(--ae-accent-wash) !important; box-shadow: inset 3.5px 0 0 var(--ae-accent) !important }
+.ae-task-ph { display: flex; align-items: center; gap: 13px; padding: 0 16px; background: var(--ae-paper); box-sizing: border-box }
+.ae-task-ph--compact { padding: 0 12px; gap: 9px }
+.ae-task-ph__stamp { width: 38px; height: 40px; flex: none; border-radius: 4px 9px 4px 4px; background: var(--ae-well); border: 1px solid var(--ae-border) }
+.ae-task-ph--compact .ae-task-ph__stamp { width: 32px; height: 32px; border-radius: 4px 7px 4px 4px }
+.ae-task-ph__body { flex: 1; min-width: 0; display: grid; gap: 7px }
+.ae-task-ph--compact .ae-task-ph__body { gap: 5px }
+.ae-task-ph__line { display: block; height: 12px; border-radius: var(--ae-radius-xs); background: var(--ae-well) }
+.ae-task-ph__line--title { width: 58% }
+.ae-task-ph__line--meta { width: 34%; height: 10px }
+.ae-task-ph__bar { display: block; width: 100%; height: 6px; border-radius: var(--ae-radius-xs); background: var(--ae-well); border: 1px solid var(--ae-border) }
+.panel { padding: clamp(16px, 2.7vw, 32px); overflow-wrap: anywhere }
+.editor, fieldset, .detail { display: grid; gap: 18px; min-width: 0; grid-template-columns: minmax(0,1fr) }
+fieldset { border: 0; padding: 0 }
+.editor label { display: grid; gap: 7px; min-width: 0; font-size: 13px; font-weight: 560; color: var(--ae-ink-2) }
+.fields { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit,minmax(min(215px,100%),1fr)) }
+input[type=file] { width: 100%; border-radius: var(--ae-radius-sm); min-width: 0; padding: 8px 10px; border: 1.5px solid var(--ae-edge); box-shadow: inset 0 2px 0 rgba(18, 28, 45, 0.04); color: var(--ae-ink); background: var(--ae-paper); font: inherit }
+input:focus-visible { outline-color: var(--ae-ring) }
+.editor .ae-btn--link, .detail > .ae-btn, .detail .editor > .ae-btn { justify-self: start }
+.form-actions { justify-content: flex-end; padding-top: 16px; border-top: 1px dashed var(--ae-stitch); flex-wrap: wrap }
+.form-actions button:first-child { margin-right: auto }
+.section-head { justify-content: space-between; flex-wrap: wrap; overflow-wrap: anywhere }
+.stats, .stats > span:not(.ae-status) { display: flex; gap: 8px; align-items: center; color: var(--ae-ink-muted); font-size: 13px; flex-wrap: wrap }
+.stats { gap: 16px }
+.file { font-size: 13px; overflow-wrap: anywhere; flex-wrap: wrap }
+.file > span, .file > .ae-checkbox { margin-right: auto; max-width: 100% }
+.file small { color: var(--ae-ink-muted); font-size: 12px }
+summary { color: var(--ae-accent-ink); font-weight: 600; cursor: pointer }
+details .ae-input-wrap { margin-block: 14px }
+.banner { margin-bottom: 14px }
+p[role=alert] { color: var(--ae-danger-ink) }
+dialog strong { overflow-wrap: anywhere }
+html.preview, .preview body { width: 416px; background: var(--ae-paper) }
+.compact { display: block; min-height: 0 }
+.compact .workspace { padding: 0; display: flex; flex-direction: column; height: 488px; background: var(--ae-paper) }
+.compact header { padding: 11px 14px; margin: 0; flex: none; justify-content: space-between; box-shadow: inset 0 2.5px 0 var(--ae-accent) }
+.compact header.quick-head { padding: 8px 12px; gap: 6px; justify-content: flex-start; border-bottom: 1.5px solid var(--ae-edge); box-shadow: inset 0 2.5px 0 var(--ae-accent) }
+.compact header.quick-head h1 { font-size: 15px; font-weight: 680; letter-spacing: -.01em; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.compact header.quick-head #expand { flex: none; font-size: 12.5px }
+.compact .ae-meter { margin: 0 14px 12px; flex: none; border-color: var(--ae-edge); box-shadow: var(--ae-shadow-stamp); background: var(--ae-ground) }
+.compact .tasks { --ae-task-pad-y: 13px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 0; border: none; box-shadow: none; margin: 0 }
+.compact .banner { margin: 0 12px 8px }
+.compact header.quick-head + .banner { margin: 8px 12px 0 }
+.compact form.panel.editor { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 10px 14px 0; border: 0; border-radius: 0; box-shadow: none; background: var(--ae-paper); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scroll-padding-bottom: 62px }
+.compact form.panel.editor > fieldset { flex: 1 0 auto; display: flex; flex-direction: column; gap: 10px; min-width: 0 }
+.compact form.panel.editor .quick-source { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0 }
+.compact form.panel.editor .quick-source .ae-seg { flex: none; max-width: 100% }
+.compact form.panel.editor .quick-source .ae-server { margin-left: auto; max-width: 100% }
+.compact form.panel.editor .ae-server, .compact form.panel.editor .ae-seg, .compact form.panel.editor .ae-btn--link { align-self: flex-start }
+.compact form.panel.editor .quick-source .ae-server, .compact form.panel.editor .quick-source .ae-seg { align-self: center }
+.compact form.panel.editor label { gap: 5px; font-size: 12px }
+.compact form.panel.editor :is(input, textarea, button, [role=combobox], [role=switch]) { scroll-margin-bottom: 62px }
+.compact form.panel.editor .ae-textarea { min-height: 64px; padding: 7px 9px; font-size: 12.5px }
+.compact form.panel.editor textarea[name=urls] { height: 112px }
+.compact form.panel.editor .fields { gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)) }
+.compact form.panel.editor .form-actions { position: sticky; bottom: 0; z-index: 5; margin: auto -14px 0; padding: 9px 14px; gap: 6px; background: var(--ae-paper); border-top: 1.5px solid var(--ae-edge) }
+footer { flex: none; padding: 6px 12px; justify-content: space-between; border-top: 1.5px solid var(--ae-edge); background: var(--ae-ground) }
+footer #expand { flex: none }
+@media (max-width: 800px) {
+    .shell { grid-template-columns: minmax(0,1fr) }
+}
+@container manager (max-width: 800px) {
+    .shell > aside { display: none }
+    .slim { display: flex }
+    .workspace { padding: 16px }
+    header { margin-bottom: 8px; gap: 8px }
+    .mobile-bar { justify-content: space-between; margin-bottom: 12px }
+    .filters { display: block; flex: none }
+    .compact .filters .ae-tabs { padding-inline: 10px }
+    .ae-meter { margin-bottom: 12px }
+    .tasks { margin-top: 5px }
+}
+@container manager (max-width: 640px) {
+    h1 { font-size: 20px }
+    header { flex-wrap: wrap }
+    header .ae-input-wrap.search { order: 3; width: 100% }
+    .shell:not(.compact) .add { width: 32px; padding-inline: 0 }
+    .shell:not(.compact) .add-label { display: none }
+    .tools { flex-wrap: wrap; min-height: 34px; margin-top: 8px }
+    .tools button { font-size: 12px; padding: 5px }
+    .form-actions { gap: 5px }
+    .form-actions button { padding-inline: 7px }
+}
+@container manager (max-width: 380px) {
+    .tools > span, .tools > .ae-tt__jump, .ae-task .move { display: none }
+    .workspace { padding: 12px }
+}

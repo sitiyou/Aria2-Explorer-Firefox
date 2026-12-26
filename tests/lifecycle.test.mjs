@@ -39,7 +39,7 @@ async function start(t, firefox) {
         webRequest: { onSendHeaders: event(), onHeadersReceived: event(), onBeforeRedirect: event(),
             onCompleted: event(), onErrorOccurred: event() },
         extension: { inIncognitoContext: false },
-        runtime: { id: 'self', onInstalled: event(), onMessageExternal: event(), onMessage: event() },
+        runtime: { id: 'self', getURL: path => 'moz-extension://self/' + path, onInstalled: event(), onMessageExternal: event(), onMessage: event() },
         commands: { onCommand: event() },
         tabs: { query: () => tab.promise, onActivated: event(), onUpdated: event() },
         windows: { getAll: async () => [], onRemoved: event(), onFocusChanged: event() },

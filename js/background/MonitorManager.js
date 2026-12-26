@@ -1,5 +1,7 @@
 import Utils from '../utils.js';
 import Aria2 from '../aria2.js';
+import { rpcHeaders } from '../aria2Options.js';
+import { profileFor } from '../services/ServerOptions.js';
 import { reportError } from '../logger.js';
 
 export class MonitorManager {
@@ -30,7 +32,8 @@ export class MonitorManager {
 
         const servers = Utils.compactRpcList(this.config.rpcList);
         for (const { url, name } of this.config.monitorAll ? servers : servers.slice(0, 1)) {
-            const server = new Aria2({ ...Utils.parseUrl(url), name });
+            const remote = Utils.parseUrl(url);
+            const server = new Aria2({ ...remote, name, headers: rpcHeaders(profileFor(this.config.ariaNgOptions, remote.rpcUrl)) });
             server.regMessageHandler(this.notifications.notifyTaskStatus);
             this.#nodes.push({ server, retryDelay: 0 });
         }
@@ -40,7 +43,7 @@ export class MonitorManager {
     async #poll(node) {
         const { server } = node;
         try {
-            server.openSocket();
+            if (!Object.keys(server.headers).length) server.openSocket();
             const response = await server.getGlobalStat();
             if (response.error) throw response.error;
             if (!response.result) throw new Error('Invalid RPC response');

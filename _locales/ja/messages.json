@@ -1,4 +1,13 @@
 {
+   "remindCaptureTipSetting": {
+      "message": "他の拡張機能のダウンロードを捕捉したときに通知する"
+   },
+   "unsupportedKeepAwake": {
+      "message": "このブラウザーではシステムのスリープを防止できません。"
+   },
+   "firefoxShortcutsHelp": {
+      "message": "about:addons を開き、歯車アイコンのメニューから「拡張機能のショートカットキーを管理」を選択してください。"
+   },
    "appName": {
       "message": "Aria2 Explorer"
    },
@@ -186,7 +195,7 @@
       "message": "インターセプトオフ状態アイコン"
    },
    "WebUIOpenStyleStr": {
-      "message": "AriaNGで開く"
+      "message": "Aria2 Explorerで開く"
    },
    "WebUIOpenStyle1": {
       "message": "ポップアップ"
@@ -201,7 +210,7 @@
       "message": "サイドパネル"
    },
    "openWebUIStr": {
-      "message": "AriaNGを開く"
+      "message": "Aria2 Explorerを開く"
    },
    "startAria2Str": {
       "message": "スタートAria2"
@@ -213,7 +222,7 @@
       "message": "クラウド同期"
    },
    "configCloudSyncDes": {
-      "message": "AriaNgと拡張機能の設定を現在ログインしているブラウザアカウントに同期する"
+      "message": "Aria2 Explorerと拡張機能の設定を現在ログインしているブラウザアカウントに同期する"
    },
    "uploadConfigWarn": {
       "message": "ローカルの設定データが無効または空ですが、続行しますか？"
@@ -263,9 +272,6 @@
    "Acknowledgment": {
       "message": "謝辞"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "RPC設定が変更されました。AriaNGに同期しますか？"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "セキュリティキーおよび関連するウェブサイトのクッキーが公共ネットワーク上で潜在的にさらされる可能性があるため、安全でないHTTP/WebSocketプロトコルを使用してダウンロードすることは避けるべきです。"
    },
@@ -275,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "ダウンロード設定を尋ねる際に、関連するウェブサイトのクッキーを削除するかどうかを決定する必要があります。"
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "Aria2 Managerはインストールされていないようですが、詳細については、Alex推奨チャネルにアクセスしてください？"
+   "aria2ManagerHelp": {
+      "message": "Aria2 Manager を起動できませんでした。GitHub ページを開きますか？"
    },
    "ClearSettingsDes": {
       "message": "すべての設定をクリアすることを確認しますか？"
@@ -383,8 +389,11 @@
    "invalidRule": {
       "message": "無効なルール"
    },
+   "previewOnClick": {
+      "message": "ウィンドウを開く前にプレビューを表示"
+   },
    "windowBlurClose": {
-      "message": "フォーカスが外れたら AriaNg ウィンドウを閉じる"
+      "message": "フォーカスが外れたら Aria2 Explorer ウィンドウを閉じる"
    },
    "unassigned": {
       "message": "未割り当て"

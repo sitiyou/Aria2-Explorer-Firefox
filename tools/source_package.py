@@ -8,12 +8,14 @@ EXCLUDED_PARTS = {'.git', 'AGENTS.md', '.direnv', '.envrc', '.env', '__pycache__
 
 
 def main():
-    if not (ROOT / 'ui' / 'ariang' / 'index.html').is_file():
-        raise SystemExit('Build AriaNg first with: python3 tools/build_ariang.py')
+    if not (ROOT / 'ui' / 'manager' / 'index.html').is_file():
+        raise SystemExit('Build the manager first with: python3 tools/build_frontend.py')
 
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(OUTPUT, 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(ROOT.rglob('*')):
+            if path.relative_to(ROOT).parts[:2] == ('vendor', 'ariang'):
+                continue
             if not path.is_file() or any(part in EXCLUDED_PARTS or part.startswith(('.env.', '.envrc.'))
                                          for part in path.relative_to(ROOT).parts):
                 continue

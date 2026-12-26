@@ -195,7 +195,7 @@
       "message": "攔截關閉狀態圖示"
    },
    "WebUIOpenStyleStr": {
-      "message": "AriaNG打開樣式"
+      "message": "Aria2 Explorer打開樣式"
    },
    "WebUIOpenStyle1": {
       "message": "彈出視窗"
@@ -210,7 +210,7 @@
       "message": "側邊面板"
    },
    "openWebUIStr": {
-      "message": "打開AriaNG"
+      "message": "打開Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "啓動Aria2"
@@ -222,7 +222,7 @@
       "message": "雲端同步設定"
    },
    "configCloudSyncDes": {
-      "message": "同步AriaNG和擴充功能設定到當前瀏覽器登入帳號"
+      "message": "同步Aria2 Explorer和擴充功能設定到當前瀏覽器登入帳號"
    },
    "uploadConfigWarn": {
       "message": "本機設定為空或無效，仍然繼續？"
@@ -272,9 +272,6 @@
    "Acknowledgment": {
       "message": "致謝"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "RPC設定已更改，同步更改到AriaNG并覆蓋？"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "使用不安全的HTTP/WebSocket協定創建下載工作可能會導致Secret Key和相關網站的Cookies資訊暴露於公共網絡。"
    },
@@ -284,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "在詢問下載設定時，你需要决定是否删除相關網站的Cookies資訊。"
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "好像沒有安裝Aria2 Manager，訪問“Alex推薦”頻道瞭解更多資訊？"
+   "aria2ManagerHelp": {
+      "message": "未能啟動 Aria2 Manager。要開啟它的 GitHub 頁面嗎？"
    },
    "ClearSettingsDes": {
       "message": "確認清除所有設定？"
@@ -392,8 +389,11 @@
    "invalidRule": {
       "message": "規則無效"
    },
+   "previewOnClick": {
+      "message": "點擊工具列圖示時先顯示預覽"
+   },
    "windowBlurClose": {
-      "message": "AriaNg 視窗失去焦點時自動關閉"
+      "message": "Aria2 Explorer 視窗失去焦點時自動關閉"
    },
    "unassigned": {
       "message": "未指定"

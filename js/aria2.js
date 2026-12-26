@@ -60,6 +60,7 @@ class Aria2 {
      * Open the WebSocket connection and register global event listeners.
      */
     openSocket() {
+        if (this.headers && Object.keys(this.headers).length) throw new Error('WebSocket does not support custom headers');
         if (Date.now() < this.#retrySocketAt) return;
         const url = this.rpcUrl.replace(/^http/, "ws");
         if (this.#socket?.url === url && this.#socket.readyState <= WebSocket.OPEN) return this.#socket;
@@ -109,6 +110,11 @@ class Aria2 {
         let message = null;
         try {
             message = JSON.parse(event.data);
+            if (Array.isArray(message)) {
+                const match = message.find(item => this.#pendingRequests.has(item?.id));
+                if (match) this.#pendingRequests.get(match.id).resolve(message);
+                return;
+            }
             message.source = this;
         } catch (error) {
             reportError('Invalid WebSocket message', error);
@@ -160,32 +166,37 @@ class Aria2 {
      * @param {object} request Request object containing id, url, and payload.
      * @returns {Promise}
      */
-    async #doRPC(request) {
+    async #doRPC(request, signal) {
+        signal?.throwIfAborted();
         // Prefer using WebSocket if it is open.
         if (this.#socket && this.#socket.readyState === WebSocket.OPEN) {
-            let timer;
+            const ids = request.ids ?? [request.id];
+            let timer, abort;
             try {
                 return await new Promise((resolve, reject) => {
-                    this.#pendingRequests.set(request.id, { resolve, reject });
+                    const pending = { resolve, reject };
+                    for (const id of ids) this.#pendingRequests.set(id, pending);
+                    abort = () => reject(signal.reason);
+                    signal?.addEventListener('abort', abort, { once: true });
                     timer = setTimeout(() => reject(new Error("RPC request timeout")), SOCKET_TIMEOUT);
                     this.#socket.send(request.payload);
                 });
             } finally {
                 clearTimeout(timer);
-                this.#pendingRequests.delete(request.id);
+                signal?.removeEventListener('abort', abort);
+                for (const id of ids) this.#pendingRequests.delete(id);
             }
-        } else { // Use HTTP fetch as a fallback.
-            let url = request.url;
-            url = url.replace(/^ws/, "http");
-
-            const response = await fetch(url, {
+        } else {
+            const timeout = AbortSignal.timeout(SOCKET_TIMEOUT);
+            const response = await fetch(request.url, {
                 method: "POST",
                 body: request.payload,
                 headers: {
+                    ...this.headers,
                     "Accept": "application/json",
                     "Content-Type": "application/json"
                 },
-                signal: AbortSignal.timeout(SOCKET_TIMEOUT)
+                signal: signal ? AbortSignal.any([signal, timeout]) : timeout
             });
             return response.json();
         }
@@ -198,7 +209,7 @@ class Aria2 {
      * @returns {object} Request object containing id, url, and payload.
      * @throws {Error} If method is invalid
      */
-    #buildRequest(method, ...params) {
+    #envelope(method, ...params) {
         if (!method || typeof method !== 'string') {
             throw new Error("Invalid RPC method: method must be a non-empty string");
         }
@@ -208,21 +219,71 @@ class Aria2 {
             throw new Error(`Invalid RPC method: ${method}. Method should start with "aria2."`);
         }
 
-        const id = this.sid;
-        const request = { id, url: this.rpcUrl, payload: '' };
+        if (this.secretKey) params.unshift("token:" + this.secretKey);
+        return { jsonrpc: "2.0", method, id: this.sid, params };
+    }
 
-        if (this.secretKey) {
-            params.unshift("token:" + this.secretKey);
+    #buildRequest(method, ...params) {
+        const message = this.#envelope(method, ...params);
+        return { id: message.id, url: this.rpcUrl, payload: JSON.stringify(message) };
+    }
+
+    async #send(request, signal) {
+        signal?.throwIfAborted();
+        if (/^wss?:/.test(this.rpcUrl) && this.#socket?.readyState !== WebSocket.OPEN) {
+            const socket = this.openSocket();
+            if (!socket) throw new Error('WebSocket unavailable');
+            await new Promise((resolve, reject) => {
+                const timeout = AbortSignal.timeout(SOCKET_TIMEOUT);
+                const ready = () => finish(resolve);
+                const failed = () => finish(() => reject(new Error('WebSocket unavailable')));
+                const abort = () => finish(() => reject(signal.reason));
+                function finish(done) {
+                    socket.removeEventListener('open', ready);
+                    socket.removeEventListener('close', failed);
+                    socket.removeEventListener('error', failed);
+                    timeout.removeEventListener('abort', failed);
+                    signal?.removeEventListener('abort', abort);
+                    done();
+                }
+                socket.addEventListener('open', ready);
+                socket.addEventListener('close', failed);
+                socket.addEventListener('error', failed);
+                timeout.addEventListener('abort', failed);
+                signal?.addEventListener('abort', abort, { once: true });
+            });
+            if (socket !== this.#socket || socket.readyState !== WebSocket.OPEN) throw new Error('WebSocket closed');
         }
+        return this.#doRPC(request, signal);
+    }
 
-        request.payload = JSON.stringify({
-            jsonrpc: "2.0",
-            method: method,
-            id: id,
-            params: params
+    request(method, ...params) {
+        return this.requestWithSignal(method, params);
+    }
+
+    async requestWithSignal(method, params, signal) {
+        const response = await this.#send(this.#buildRequest(method, ...params), signal);
+        if (response.error) throw new Error(response.error.message);
+        if (!Object.hasOwn(response, 'result')) throw new Error('Invalid RPC response');
+        return response.result;
+    }
+
+    async requestBatch(calls, signal) {
+        if (!calls.length) throw new Error('Empty RPC batch');
+        const messages = calls.map(([method, ...params]) => this.#envelope(method, ...params));
+        const ids = messages.map(message => message.id);
+        const replies = await this.#send({ ids, url: this.rpcUrl, payload: JSON.stringify(messages) }, signal);
+        if (!Array.isArray(replies) || replies.length !== ids.length) throw new Error('Invalid RPC batch');
+        const byId = new Map(replies.map(reply => [reply?.id, reply]));
+        return ids.map(id => {
+            const reply = byId.get(id);
+            if (!reply || Object.hasOwn(reply, 'result') === Object.hasOwn(reply, 'error')) {
+                throw new Error('Invalid RPC batch response');
+            }
+            if (reply.error) return { error: new Error(reply.error.message) };
+            if (!Object.hasOwn(reply, 'result')) throw new Error('Invalid RPC batch error');
+            return { result: reply.result };
         });
-
-        return request;
     }
 
     /**
@@ -233,7 +294,7 @@ class Aria2 {
     addUri(uris, options) {
         if (!Array.isArray(uris)) uris = [uris];
         const request = this.#buildRequest("aria2.addUri", uris, options);
-        return this.#doRPC(request);
+        return this.#send(request);
     }
 
     /**
@@ -241,7 +302,7 @@ class Aria2 {
      */
     getGlobalStat() {
         const request = this.#buildRequest("aria2.getGlobalStat");
-        return this.#doRPC(request);
+        return this.#send(request);
     }
 
     /**
@@ -250,7 +311,7 @@ class Aria2 {
      */
     getFiles(gid) {
         const request = this.#buildRequest("aria2.getFiles", gid);
-        return this.#doRPC(request);
+        return this.#send(request);
     }
 
     /**
@@ -262,7 +323,7 @@ class Aria2 {
         const request = (Array.isArray(keys) && keys.length > 0)
             ? this.#buildRequest("aria2.tellStatus", gid, keys)
             : this.#buildRequest("aria2.tellStatus", gid);
-        return this.#doRPC(request);
+        return this.#send(request);
     }
 
     /**
@@ -271,7 +332,7 @@ class Aria2 {
      */
     setGlobalOptions(options) {
         const request = this.#buildRequest("aria2.changeGlobalOption", options);
-        return this.#doRPC(request);
+        return this.#send(request);
     }
 }
 

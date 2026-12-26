@@ -25,11 +25,16 @@ class Utils {
                 httpMethod: previous?.httpMethod ?? 'POST',
                 rpcRequestHeaders: previous?.rpcRequestHeaders ?? '',
                 rpcOptions: previous?.rpcOptions ?? {},
+                saveRpcOptions: previous?.saveRpcOptions ?? DefaultAriaNgOptions.saveRpcOptions,
                 settingHistory: previous?.settingHistory ?? {}
             };
+            if (previous?.rpcOptionsRevision) {
+                result.rpcOptionsRevision = previous.rpcOptionsRevision;
+            }
             if (index) result.rpcId = previous?.rpcId || this.generateUid();
             return result;
         });
+        delete options.rpcOptionsRevision;
         return Object.assign(options, servers[0], { extendRpcServers: servers.slice(1) });
     }
 

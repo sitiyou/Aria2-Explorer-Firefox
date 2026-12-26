@@ -15,16 +15,16 @@ const checksum = path => createHash('sha256').update(readFileSync(new URL('../' 
 test('source ZIP excludes local credentials and direnv state', t => {
     const dir = mkdtempSync(join(tmpdir(), 'aria2e-source-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    for (const folder of ['tools', 'ui/ariang', '.direnv']) mkdirSync(join(dir, folder), { recursive: true });
+    for (const folder of ['tools', 'ui/manager', 'vendor/ariang', '.direnv']) mkdirSync(join(dir, folder), { recursive: true });
     copyFileSync(join(root, 'tools/source_package.py'), join(dir, 'tools/source_package.py'));
-    for (const path of ['ui/ariang/index.html', '.envrc', '.envrc.local', '.env', '.env.local', '.direnv/state']) {
+    for (const path of ['ui/manager/index.html', 'vendor/ariang/index.html', '.envrc', '.envrc.local', '.env', '.env.local', '.direnv/state']) {
         writeFileSync(join(dir, path), 'fixture');
     }
     execFileSync('python3', ['tools/source_package.py'], { cwd: dir });
     const names = execFileSync('python3', ['-c',
         'import json,zipfile; print(json.dumps(zipfile.ZipFile("build/aria2e-source.zip").namelist()))'],
         { cwd: dir, encoding: 'utf8' });
-    assert.deepEqual(JSON.parse(names), ['tools/source_package.py', 'ui/ariang/index.html']);
+    assert.deepEqual(JSON.parse(names), ['tools/source_package.py', 'ui/manager/index.html']);
 });
 
 test('browser packages preserve Chromium and supply a separate Firefox manifest', () => {
@@ -33,7 +33,7 @@ test('browser packages preserve Chromium and supply a separate Firefox manifest'
     const firefox = readJSON('build/firefox/manifest.json');
     assert.deepEqual(firefox.background, { scripts: ['background.js'], type: 'module' });
     assert.equal(firefox.incognito, 'spanning');
-    assert.equal(firefox.sidebar_action.default_panel, 'ui/ariang/index.html');
+    assert.equal(firefox.sidebar_action.default_panel, 'ui/manager/index.html');
     for (const key of ['minimum_chrome_version', 'side_panel', 'externally_connectable']) {
         assert.equal(key in firefox, false);
     }
@@ -64,6 +64,10 @@ test('ZIP output is reproducible and contains no development or git files', () =
             { cwd: root, encoding: 'utf8' }));
         assert.equal(entries.includes('manifest.json'), true);
         assert.equal(entries.includes('LICENSE'), true);
-        assert.equal(entries.some(entry => /^(\.git|tests\/|tools\/|docs\/|build\/)/.test(entry)), false);
+        assert.deepEqual(entries.filter(entry => entry.startsWith('ui/')), [
+            'ui/manager/THIRD-PARTY.txt', 'ui/manager/index.html', 'ui/manager/manager.css', 'ui/manager/manager.js',
+            'ui/manager/options.css', 'ui/manager/options.js', 'ui/manager/shared.css', 'ui/manager/shared.js', 'ui/manager/text.js'
+        ]);
+        assert.equal(entries.some(entry => /^(\.git|tests\/|tools\/|docs\/|build\/|vendor\/|frontend\/)|angular|ariang/i.test(entry)), false);
     }
 });

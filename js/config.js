@@ -59,6 +59,17 @@ export const DefaultConfigs = {
     captureMagnet: false,
     remindCaptureTip: true,
     rpcList: [{ "name": "Aria2", "url": "http://localhost:6800/jsonrpc", "pattern": "" }],
+    managerLanguage: 'auto',
+    managerShortcuts: true,
+    managerRefreshInterval: '1500',
+    cleanRetry: false,
+    managerPauseRetry: false,
+    managerStartPage: 'all',
+    managerAfterNew: 'default',
+    managerAfterRetry: 'default',
+    managerTitle: '${title}',
+    managerSort: {},
+    previewOnClick: true,
     webUIOpenStyle: "window",   // window, popup, tab, sidePanel
     windowBlurClose: false,
     iconOffStyle: "Dusk",   // Dusk, Dark, Grey

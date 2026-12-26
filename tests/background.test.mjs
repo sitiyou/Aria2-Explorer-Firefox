@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { takeConfirmation } from '../js/services/ConfirmationService.js';
+import { prepareConfirmation, takeConfirmation } from '../js/services/ConfirmationService.js';
 import Utils from '../js/utils.js';
 import { CaptureManager } from '../js/background/CaptureManager.js';
 import { DownloadManager } from '../js/background/DownloadManager.js';
@@ -108,7 +108,7 @@ test('Firefox cookies use the originating container and a scoped partition', asy
     assert.equal('firstPartyDomain' in calls[0][1], false);
 });
 
-test('RPC and AriaNg honor an omitted or trimmed Referer without changing the cookie partition', async t => {
+test('RPC and download confirmations honor an omitted or trimmed Referer without changing the cookie partition', async t => {
     for (const requestReferrer of ['', 'https://example.com/', undefined]) {
         const { downloads, ui, Configs, calls } = background();
         Configs.webUIOpenStyle = 'tab';
@@ -353,7 +353,7 @@ test('notification IDs distinguish servers with the same GID and leave existing 
 test('restored popup tracking validates bounds and protects drafts and unrelated windows on blur', async () => {
     const { ui, Configs, chrome, calls } = background();
     Configs.webUIOpenStyle = 'window';
-    const index = chrome.runtime.getURL('ui/ariang/index.html');
+    const index = chrome.runtime.getURL('ui/manager/index.html');
     const popup = { id: 8, type: 'popup', width: 870, height: 600, tabs: [{ url: index + '#!/waiting' }] };
     const windows = [popup, { ...popup, id: 9, tabs: [{ url: index + '#!/new' }] },
         { ...popup, id: 10, tabs: [{ url: 'https://example.org/' }] },
@@ -379,7 +379,7 @@ test('restored popup tracking validates bounds and protects drafts and unrelated
 test('an overlapping focus event cancels stale popup closure', async () => {
     const { ui, Configs, chrome } = background();
     Object.assign(Configs, { webUIOpenStyle: 'window', windowBlurClose: true });
-    const win = { id: 8, type: 'popup', tabs: [{ url: chrome.runtime.getURL('ui/ariang/index.html') }] };
+    const win = { id: 8, type: 'popup', tabs: [{ url: chrome.runtime.getURL('ui/manager/index.html') }] };
     chrome.windows.getAll = async () => [win];
     await ui.restoreWindows();
     const query = Promise.withResolvers();
@@ -435,4 +435,61 @@ test('a failed confirmation launch discards pending request data', async () => {
     chrome.tabs.create = async () => { throw new Error('Tab creation failed'); };
     await assert.rejects(ui.launchUI({ url: 'https://a.test/file', filename: 'file' }, Configs.rpcList[0]), /Tab creation/);
     assert.deepEqual(await chrome.storage.session.get(null), {});
+});
+
+test('direct and confirmed downloads respect insecure RPC boundaries and legacy task defaults without global writes', async t => {
+    const { downloads, ui, chrome, calls, Configs } = background();
+    Configs.webUIOpenStyle = 'tab';
+    const server = { name: 'Remote', url: 'http://example.org:6800/jsonrpc' };
+    chrome.storage.local.get = async () => ({ ariaNgOptions: {
+        protocol: 'http', rpcHost: 'example.org', rpcPort: '6800', rpcInterface: 'jsonrpc',
+        rpcOptions: { split: '5', 'max-concurrent-downloads': '9', header: ['X-Test: configured', 'Authorization: private'] }
+    } });
+    const sent = [];
+    t.mock.method(globalThis, 'fetch', async (_, { body }) => {
+        sent.push(JSON.parse(body));
+        return { json: async () => ({ result: 'gid' }) };
+    });
+    const item = { filename: 'a.zip', url: 'https://example.test/a.zip', requestHeaders: [
+        { name: 'Cookie', value: 'private' }, { name: 'Authorization', value: 'private' },
+        { name: 'X-Test', value: 'old' }, { name: 'User-Agent', value: 'Browser' }
+    ] };
+    await downloads.send2Aria(item, server);
+    await ui.launchUI(item, server);
+    const url = calls.find(([name]) => name === 'tab')[1].url;
+    const confirmation = await takeConfirmation(new URL(url).searchParams.get('confirm'));
+    assert.deepEqual(sent.map(r => r.method), ['aria2.addUri']);
+    const options = sent[0].params.at(-1);
+    assert.equal(options.split, '5');
+    assert.equal(options['max-concurrent-downloads'], undefined);
+    assert.deepEqual(options.header, ['User-Agent: Browser', 'X-Test: configured']);
+    assert.equal(confirmation.options.header, options.header.join('\n'));
+});
+
+test('batch confirmation defers cookies to each target and preserves container and partition', async () => {
+    const { Configs, chrome } = background();
+    const server = Configs.rpcList[0];
+    const urls = ['https://a.test/1', 'https://b.test/2'];
+    const seen = [];
+    chrome.cookies.getAll = async query => {
+        seen.push(query);
+        return [{ name: 'id', value: new URL(query.url).host }];
+    };
+    const item = { url: urls.join('\n'), multiTask: true, cookieStoreId: 'firefox-container-3',
+        referrer: 'https://iframe.test/', topLevelUrl: 'https://origin.test/page',
+        options: { split: 5, pause: true, header: 'Cookie: shared' } };
+    const pending = await takeConfirmation(await prepareConfirmation(item, server));
+    assert.equal(seen.length, 0);
+    assert.equal(pending.multiple, true);
+    assert.equal(pending.options.header, undefined);
+    assert.equal(pending.options.split, '5');
+    assert.equal(pending.options.pause, 'true');
+    await assert.rejects(getCookies(item), /single target/);
+    for (const url of urls) {
+        const headers = await getDownloadHeaders({ ...pending.context, url }, server);
+        assert.deepEqual(headers.filter(h => h.startsWith('Cookie:')), ['Cookie: id=' + new URL(url).host]);
+    }
+    assert.deepEqual(seen.map(q => q.url), [urls[0], urls[0], urls[1], urls[1]]);
+    assert.ok(seen.every(q => q.storeId === item.cookieStoreId));
+    assert.deepEqual(seen.filter(q => q.partitionKey).map(q => q.partitionKey.topLevelSite), ['https://origin.test', 'https://origin.test']);
 });

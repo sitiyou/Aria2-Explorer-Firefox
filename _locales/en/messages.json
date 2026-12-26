@@ -195,7 +195,7 @@
       "message": "Icon when capture is off"
    },
    "WebUIOpenStyleStr": {
-      "message": "Open AriaNg in"
+      "message": "Open Aria2 Explorer in"
    },
    "WebUIOpenStyle1": {
       "message": "Popup"
@@ -210,7 +210,7 @@
       "message": "Side Panel"
    },
    "openWebUIStr": {
-      "message": "Open AriaNG"
+      "message": "Open Aria2 Explorer"
    },
    "startAria2Str": {
       "message": "Start Aria2"
@@ -222,7 +222,7 @@
       "message": "Cloud Sync"
    },
    "configCloudSyncDes": {
-      "message": "Sync extension and AriaNg settings with your browser account"
+      "message": "Sync extension and Aria2 Explorer settings with your browser account"
    },
    "uploadConfigWarn": {
       "message": "Invalid or empty local config data, still continue?"
@@ -272,9 +272,6 @@
    "Acknowledgment": {
       "message": "Acknowledgment"
    },
-   "OverwriteAriaNgRpcWarn": {
-      "message": "RPC settings have changed. Synchronize these changes to AriaNG and overwrite?"
-   },
    "RpcUrlTooltipWarnDes": {
       "message": "Creating download task over insecure HTTP/WebSocket protocol can potentially expose Secret Key and related website Cookies on the public network."
    },
@@ -284,8 +281,8 @@
    "ManualDownloadCookiesTooltipDes": {
       "message": "You should determine whether to delete the related website cookies when asking download settings."
    },
-   "Aria2ManagerPromotionDes": {
-      "message": "It seems Aria2 Manager is not installed, access \"Alex Recommends\" channel for more information?"
+   "aria2ManagerHelp": {
+      "message": "Aria2 Manager did not start. Open its GitHub page?"
    },
    "ClearSettingsDes": {
       "message": "Confirm to clear all settings?"
@@ -392,8 +389,11 @@
    "invalidRule": {
       "message": "Invalid rule"
    },
+   "previewOnClick": {
+      "message": "Show a preview before opening the window"
+   },
    "windowBlurClose": {
-      "message": "Close the AriaNg window when it loses focus"
+      "message": "Close the Aria2 Explorer window when it loses focus"
    },
    "unassigned": {
       "message": "Not assigned"

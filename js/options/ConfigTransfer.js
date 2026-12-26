@@ -1,11 +1,10 @@
 import { DefaultConfigs } from '../config.js';
 import { validateSettings } from '../services/ConfigService.js';
-import { AriaNgOptionsKey, saveSettings } from '../services/RpcSyncService.js';
+import { rpcProfiles, saveSettings } from '../services/RpcSyncService.js';
 
 export function snapshot(config) {
     const data = validateSettings(config.values);
-    const stored = localStorage.getItem(AriaNgOptionsKey);
-    if (stored) data.ariaNgOptions = JSON.parse(stored);
+    data.ariaNgOptions = rpcProfiles(config);
     return data;
 }
 

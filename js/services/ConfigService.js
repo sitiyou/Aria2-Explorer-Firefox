@@ -2,9 +2,20 @@ import { DefaultConfigs } from '../config.js';
 import Utils from '../utils.js';
 import { reportError } from '../logger.js';
 
+const listPage = value => ['all', 'downloading', 'waiting', 'stopped'].includes(value);
+const destination = value => ['default', 'all', 'downloading', 'waiting', 'detail'].includes(value);
 const validators = {
+    managerStartPage: listPage,
+    managerAfterNew: destination,
+    managerAfterRetry: destination,
+    managerTitle: value => typeof value === 'string' && value.length <= 160 && !/[\r\n]/.test(value),
+    managerSort: value => value && typeof value === 'object' && !Array.isArray(value) &&
+        Object.entries(value).every(([page, order]) => listPage(page) &&
+            typeof order === 'string' && /^(default|name|size|progress|remaining|download|upload):(asc|desc)$/.test(order)),
     fileSize: value => (typeof value === 'number' || typeof value === 'string' && value.trim() !== '') &&
         Number.isFinite(Number(value)) && Number(value) >= 0,
+    managerLanguage: value => ['auto', 'en', 'zh-CN', 'zh-TW', 'ja', 'ko', 'fr', 'es', 'it', 'ru', 'uk', 'cs'].includes(value),
+    managerRefreshInterval: value => ['1000', '1500', '3000', '5000', '10000'].includes(value),
     colorModeId: value => [0, 1, 2].includes(value),
     iconOffStyle: value => ['Grey', 'Dark', 'Dusk'].includes(value),
     webUIOpenStyle: value => ['tab', 'window', 'popup', 'sidePanel'].includes(value),
