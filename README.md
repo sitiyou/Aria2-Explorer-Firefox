@@ -1,8 +1,49 @@
 # Aria2 Explorer <span style="float:right">[[中文]](README.cn.md)</span>
 
-**Aria2 Explorer** sends browser downloads to aria2 and includes a locally bundled download manager. This independently maintained fork of Alex Hua's Aria2 Explorer supports desktop Firefox (140+, including ESR) and Chromium-based browsers (116+).
+**Aria2 Explorer** sends browser downloads to aria2 and includes a locally bundled download manager. This independently maintained fork of Alex Hua's [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) supports desktop Firefox (140+, including ESR) and Chromium-based browsers (116+).
 
 [Installation & local testing](#-installation) · [Changelog](CHANGELOG.md) · [Development](docs/development.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/en-manager-dark.webp">
+  <img src="docs/gallery/en-manager-light.webp" alt="Download manager showing transfer speeds, active downloads, the queue and completed files">
+</picture>
+
+<details>
+<summary><strong>Gallery · Toolbar preview, new downloads, torrent files and server settings</strong></summary>
+
+**From the toolbar**
+
+Choose **New** to add a link in the popup. **Open manager** carries your draft into the full window.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/en-popup-dark.webp">
+  <img src="docs/gallery/en-popup-light.webp" width="396" alt="Toolbar popup with live speeds, task filters and pause controls">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/en-new-dark.webp">
+  <img src="docs/gallery/en-new-light.webp" width="396" alt="New download form in the popup with a link, destination folder and file name">
+</picture>
+</p>
+
+**Select files in a torrent**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/en-files-dark.webp">
+  <img src="docs/gallery/en-files-light.webp" alt="BitTorrent file tree with four audio files selected and a PDF excluded">
+</picture>
+
+**Adjust settings for each server**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/en-settings-dark.webp">
+  <img src="docs/gallery/en-settings-light.webp" alt="Server settings with category navigation, search, global speed limits and Remember settings enabled">
+</picture>
+
+_Captured in Firefox with sample tasks and simulated transfer rates._
+
+</details>
 
 ## 📑 How to use
 
@@ -122,7 +163,7 @@ the data types transmitted for download integration.
 ![BSD](https://i0.wp.com/opensource.org/wp-content/uploads/2006/07/OSI_Approved_License.png?w=90&ssl=1)
 
 Aria2-Explorer is licensed under the [BSD 3-Clause License](https://opensource.org/license/bsd-3-clause/).
-This independently maintained fork is based on Alex Hua's Aria2 Explorer and is not
+This independently maintained fork is based on Alex Hua's [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) and is not
 endorsed by upstream; the original copyright, license conditions, and disclaimer are
 retained in [LICENSE](LICENSE). Third-party attributions (including Svelte, Lucide/Feather
 icons, and Mayswind's AriaNg 1.3.15 for the RPC profile format and parts of the

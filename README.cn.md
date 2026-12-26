@@ -1,8 +1,49 @@
 # Aria2 Explorer <span style="float:right">[[English]](README.md)</span>
 
-**Aria2 Explorer** 可以自动拦截下载或手动添加任务到 aria2，并内置本地打包的下载管理器。此分支基于 Alex Hua 的 Aria2 Explorer 独立维护，支持桌面版 Firefox（140+，含 ESR）和 Chromium 内核浏览器（116+）。
+**Aria2 Explorer** 可以自动拦截下载或手动添加任务到 aria2，并内置本地打包的下载管理器。此分支基于 Alex Hua 的 [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) 独立维护，支持桌面版 Firefox（140+，含 ESR）和 Chromium 内核浏览器（116+）。
 
 [安装与本地测试](#-安装) · [更新日志](CHANGELOG.md) · [开发说明](docs/development.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/zh-manager-dark.webp">
+  <img src="docs/gallery/zh-manager-light.webp" alt="下载管理器中的实时传输速度、下载进度、等待队列和已完成任务">
+</picture>
+
+<details>
+<summary><strong>更多截图 · 工具栏预览、新建任务、种子文件选择和服务器设置</strong></summary>
+
+**工具栏弹窗**
+
+点击「新建」可直接在弹窗中添加链接。点「展开大窗口」后，已填写的内容会一起带过去。
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/zh-popup-dark.webp">
+  <img src="docs/gallery/zh-popup-light.webp" width="396" alt="工具栏弹窗中的实时速度、任务筛选和暂停按钮">
+</picture>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/zh-new-dark.webp">
+  <img src="docs/gallery/zh-new-light.webp" width="396" alt="在弹窗中新建下载，填写链接、下载目录和文件名">
+</picture>
+</p>
+
+**选择种子中的文件**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/zh-files-dark.webp">
+  <img src="docs/gallery/zh-files-light.webp" alt="BT 任务文件树中已选中四个音频文件，未选中 PDF 手记">
+</picture>
+
+**按服务器调整参数**
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/zh-settings-dark.webp">
+  <img src="docs/gallery/zh-settings-light.webp" alt="按类别浏览和搜索服务器参数，设置全局限速并开启记住设置">
+</picture>
+
+_截图来自 Firefox，使用示例任务和模拟传输速度。_
+
+</details>
 
 ## 📑 如何使用
 
@@ -111,4 +152,4 @@ Firefox 自动拦截下载时，扩展通过 `webRequest` 跟踪跳转，向 ari
 ![BSD](https://i0.wp.com/opensource.org/wp-content/uploads/2006/07/OSI_Approved_License.png?w=90&ssl=1)
 
 Aria2-Explorer 采用 [BSD 3-Clause License](https://opensource.org/license/bsd-3-clause/) 许可协议。
-此分支基于 Alex Hua 的 Aria2 Explorer 独立维护，不代表上游背书；原始版权声明、许可条款及免责声明均保留在 [LICENSE](LICENSE) 中。第三方开源致谢（包括 Svelte、Lucide / Feather 图标以及 Mayswind 的 AriaNg 1.3.15 用于 RPC 配置格式和部分译文）见 [acknowledgment.txt](acknowledgment.txt)。
+此分支基于 Alex Hua 的 [Aria2 Explorer](https://github.com/alexhua/Aria2-Explorer) 独立维护，不代表上游背书；原始版权声明、许可条款及免责声明均保留在 [LICENSE](LICENSE) 中。第三方开源致谢（包括 Svelte、Lucide / Feather 图标以及 Mayswind 的 AriaNg 1.3.15 用于 RPC 配置格式和部分译文）见 [acknowledgment.txt](acknowledgment.txt)。
