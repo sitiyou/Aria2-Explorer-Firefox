@@ -1,24 +1,24 @@
 # Aria2 Explorer for Firefox
 
-## Unreleased
+## 3.0.0
 
 ### English
 
-- Replaced the built-in AngularJS AriaNg frontend with a locally bundled Svelte download manager (and shared options-page components), keeping existing RPC profile compatibility and supporting 11 languages plus light, dark, and system themes.
-- Added a compact toolbar preview popup with inline new-download creation and draft-preserving expansion into a separate manager window, alongside direct window, new tab, and native sidebar / side panel modes.
-- Added per-server RPC settings persistence (**Remember settings**) with automatic restoration on reconnection, a quick global speed limits dialog, a server info menu (reconnect, save session, forget saved settings), and per-server directory history (up to 12 paths, skipped in private windows).
-- Added virtual scrolling for large task lists, row jump for lists over 80 tasks, full-category search by filename or GID, per-list saved sort order, batch actions, queue drag-and-drop reordering, keyboard shortcuts, and manager preferences (initial list, post-add and post-retry destinations, window title, refresh interval, and independent pause/cleanup retry options).
-- Added BitTorrent file tree selection for local multi-file torrents and task details, piece map, peers list with swarm health, editable task options, AriaNg-compatible task and RPC command links requiring explicit confirmation, and offline **Download in browser** fallback for HTTP(S) links.
-- Improved per-server RPC isolation, multi-server monitoring with independent backoff, capture filtering (extension ID priority and single-use Alt-click bypass), isolated download confirmation and notification detail tabs, and redesigned extension settings with rule validation, a Firefox toolbar settings shortcut, and JSON config import/export.
+- The new download manager replaces the bundled AngularJS version of AriaNg. It keeps your existing RPC servers and offers 11 languages and light, dark and system themes.
+- Click the toolbar icon to check speeds or add a download. Choose **Open manager** to keep editing the same draft in a larger window. You can also open a tab or the native browser sidebar.
+- Adjust global speed limits from the task list. **Remember settings** stores supported changes in the extension for each server and restores them on reconnection. Your aria2.conf file stays unchanged.
+- Search a whole category by filename or GID, sort lists independently, manage tasks in batches and reorder the queue. In lists with more than 80 tasks, press **G** to jump to a row.
+- Select files before adding a local torrent. Task details show individual files, pieces, peers and swarm health. When aria2 is offline, you can send HTTP and HTTPS downloads to the browser.
+- Batch downloads now look up cookies separately for each destination. Download confirmations and notification links keep the selected server, and monitoring handles slow servers independently.
 
 ### 简体中文
 
-- 使用本地打包的 Svelte 下载管理器（及共享选项页组件）替换内置 AngularJS AriaNg 前端，保留现有 RPC 配置格式兼容，支持 11 种界面语言以及浅色、深色和跟随系统主题。
-- 新增工具栏预览弹窗，支持在预览中直接新建下载，并可带着当前草稿展开为独立管理窗口；同时支持直接窗口、新标签页和原生侧边栏模式。
-- 新增按服务器记住运行参数（「记住设置」）并在重连时自动恢复，提供全局限速快捷弹窗、服务器信息菜单（重新连接、保存会话、清除本服务器记忆）以及按服务器记录的最近 12 个下载目录（隐私窗口不记录）。
-- 新增大型队列虚拟滚动、超过 80 条任务时的按序号跳转、按文件名或完整 GID 搜索当前分类的全部任务、各列表独立排序记忆、批量操作、队列拖拽排序、键盘快捷键，以及管理器偏好设置（默认列表、新建与重试后跳转位置、自定义窗口标题、刷新间隔、重试后先暂停与移除旧任务开关）。
-- 新增本地多文件种子及任务详情的目录树文件选择、分片图、带种群健康度的节点列表、任务参数编辑、可预填新任务或 RPC 设置的 AriaNg 命令链接，以及 aria2 离线时的 HTTP(S)「浏览器下载」回退。
-- 改进多服务器配置隔离、独立退避监测、拦截过滤规则（扩展 ID 优先、单次按住 Alt 跳过拦截）、独立确认与通知详情页，并重新设计扩展设置页，支持规则校验、Firefox 工具栏菜单设置入口及 JSON 配置导入导出。
+- 新版下载管理器取代了内置的 AngularJS 版 AriaNg，沿用已有的 RPC 服务器配置，支持 11 种语言和浅色、深色、跟随系统三种主题。
+- 点击工具栏图标即可查看传输速度或新建下载。点「展开大窗口」可继续编辑同一份草稿，也可在设置中选择标签页或浏览器原生侧边栏。
+- 在任务列表中即可调整全局限速。开启「记住设置」后，扩展会按服务器保存支持的参数，重连时自动恢复，不改写 aria2.conf。
+- 支持按文件名或 GID 搜索当前分类的全部任务、独立记忆各列表的排序、批量操作和拖动调整队列顺序。列表超过 80 条时，按 **G** 可跳到指定行。
+- 添加本地种子前即可选择文件，任务详情支持查看分片、节点和种群健康度。aria2 离线时可改用浏览器下载 HTTP 和 HTTPS 链接。
+- 批量下载会为每个目标网址分别获取 Cookie。下载确认和通知详情会打开对应的服务器，单台服务器响应缓慢也不会拖慢其他服务器的监测。
 
 ## 2.8.3.1
 

@@ -287,17 +287,14 @@ formatted transfer values. See `frontend/src/Gallery.svelte` for usage.
 
 ## Fork versions and upstream changes
 
-The current baseline is [Alex Hua's v2.8.3](https://github.com/alexhua/Aria2-Explorer/tree/b45f6aac4e3f170262935b375b8289d07103ca4f)
-at `b45f6aac4e3f170262935b375b8289d07103ca4f`. The first three fields of
-`manifest.json` identify that baseline. Increment the fourth field for each
-fork release, starting at 1 (for example, `2.8.3.1`, then `2.8.3.2`).
+Starting with 3.0.0, this fork uses its own three-part release numbers
+(`major.minor.patch`). Choose a version higher than the last published release.
+The release checks still compare older four-part versions such as `2.8.3.1`.
 
-Review changes with `git fetch upstream --tags` and
+The original fork baseline was [Alex Hua's v2.8.3](https://github.com/alexhua/Aria2-Explorer/tree/b45f6aac4e3f170262935b375b8289d07103ca4f).
+Review subsequent upstream changes with `git fetch upstream --tags` and
 `git log v2.8.3..upstream/master --oneline`. Record the upstream commit when
-porting an individual fix. Keep the baseline unchanged for these ports.
-After a full migration, update the baseline link and hash here, set the first
-three fields to the new upstream version, and restart the fork revision at 1.
-The resulting version must exceed the last published release.
+porting an individual fix. The fork version tracks releases of this repository.
 
 ## Release identity and AMO submission
 
@@ -310,7 +307,7 @@ Only the AMO submission step receives these values. The optional
 `CHROME_CRX_PRIVATE_KEY` enables Chromium CRX signing in the GitHub job.
 
 1. Update `version` in `manifest.json` and rename `## Unreleased` in
-   `CHANGELOG.md` to `## <version>` (for example, `## 2.8.3.2`). Keep
+   `CHANGELOG.md` to `## <version>` (for example, `## 3.0.1`). Keep
    `### English` and `### 简体中文` in that order, with no section above the new
    version, as required by `tools/release.py`.
 2. Run the builds and tests above, then check the release locally. Substitute

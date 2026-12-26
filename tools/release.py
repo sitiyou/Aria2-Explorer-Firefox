@@ -20,8 +20,8 @@ def version_parts(version):
 def validate_tag(tag):
     version = json.loads((ROOT / 'manifest.json').read_text())['version']
     parts = version_parts(version)
-    if not parts[3] or max(parts) > 65535:
-        raise SystemExit('Use four numeric components up to 65535 with a positive fork revision.')
+    if version.count('.') != 2 or not any(parts) or max(parts) > 65535:
+        raise SystemExit('Use three numeric components up to 65535, with at least one nonzero component.')
     if tag != f'firefox-v{version}':
         raise SystemExit(f'Expected firefox-v{version}, got {tag}')
     firefox = json.loads((BUILD / 'firefox/manifest.json').read_text())
